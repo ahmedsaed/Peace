@@ -15,7 +15,10 @@ name: Play bundle
 # by default, so nothing reaches a tester until somebody presses "Roll out" in
 # Play Console. With `internal` (on by default) the same build is also RELEASED
 # to internal testing at once: that list is the owner and whoever they trust,
-# and it is how a build gets onto a real phone before the closed testers see it. There is no key anywhere: Workload Identity Federation lets a
+# and it is how a build gets onto a real phone before the closed testers see it.
+# With `open` (also on by default) it goes on OPEN testing too — the `beta`
+# track in the API — with the same status as the chosen track, so a draft there
+# waits for its own "Roll out" like the closed one. There is no key anywhere: Workload Identity Federation lets a
 # run of THIS workflow, in this repo, on main, borrow the `peace-play-upload`
 # service account for an hour (the two `PLAY_*` repository variables say which
 # provider and account). That account holds "Release to testing tracks" for
@@ -37,6 +40,10 @@ on:
         default: draft
       internal:
         description: Also release the same build to internal testing at once (not a draft).
+        type: boolean
+        default: true
+      open:
+        description: Also put the same build on open testing (beta), with the status above.
         type: boolean
         default: true
       notes:
@@ -72,7 +79,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   upload:
-    name: Upload to Play (${{ inputs.track }}, ${{ inputs.status }}${{ inputs.internal && inputs.track != 'internal' && ' + internal' || '' }})
+    name: Upload to Play (${{ inputs.track }}, ${{ inputs.status }}${{ inputs.open && ' + open' || '' }}${{ inputs.internal && inputs.track != 'internal' && ' + internal' || '' }})
     needs: bundle
     if: inputs.track != 'none'
     runs-on: ubuntu-latest
@@ -110,6 +117,7 @@ jobs:
           TRACK: ${{ inputs.track }}
           STATUS: ${{ inputs.status }}
           INTERNAL: ${{ inputs.internal }}
+          OPEN: ${{ inputs.open }}
           NOTES: ${{ inputs.notes }}
           VERSION: ${{ needs.bundle.outputs.version }}
           BUILD: ${{ needs.bundle.outputs.build-number }}
@@ -150,8 +158,8 @@ jobs:
 
           # One versionCode can sit on several tracks. Internal testing gets it
           # RELEASED, so the people closest to the app have it within minutes;
-          # the chosen track gets it as asked (a draft by default). Both in ONE
-          # edit, so either both land or neither does.
+          # the chosen track and open testing get it as asked (a draft by
+          # default). All in ONE edit, so either every track lands or none does.
           put_track() {
             local track=$1 status=$2 release
             release=$(jq -n --arg name "$VERSION ($BUILD)" --arg code "$BUILD" --arg status "$status" --arg notes "$NOTES" '
@@ -163,6 +171,11 @@ jobs:
             echo "$track: $status"
           }
           put_track "$TRACK" "$STATUS"
+          ALSO_OPEN=false
+          if [ "$OPEN" = true ]; then
+            put_track beta "$STATUS"
+            ALSO_OPEN=true
+          fi
           ALSO_INTERNAL=false
           if [ "$INTERNAL" = true ] && [ "$TRACK" != internal ]; then
             put_track internal completed
@@ -184,5 +197,7 @@ jobs:
             echo
             echo "Track **$TRACK**, status **$STATUS**."
             [ "$STATUS" = draft ] && echo "Open Play Console › Test and release › $TRACK and press **Roll out** when ready." || true
+            [ "$ALSO_OPEN" = true ] && echo "Also on **open testing** (beta), status **$STATUS**." || true
+            [ "$ALSO_OPEN" = true ] && [ "$STATUS" = draft ] && echo "Open Play Console › Test and release › Open testing and press **Roll out** there too." || true
             [ "$ALSO_INTERNAL" = true ] && echo "Also **released** to internal testing." || true
           } >> "$GITHUB_STEP_SUMMARY"
