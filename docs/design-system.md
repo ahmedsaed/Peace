@@ -151,8 +151,8 @@ Two rules for adding a path:
 
 ## App icon
 
-Concept: a wallet with a sprout on it — money that grows, which is where the name comes from. The
-wallet greens are deliberately deeper than the in-app `income` sage; the cards borrow `accent` and
+Concept: a wallet, with cards fanned out of it. (The first version also had a sprout on its face;
+it was dropped in 1.38.3 to keep the mark simple.) The wallet greens are deliberately deeper than the in-app `income` sage; the cards borrow `accent` and
 `transfer` so the launcher icon and the UI are visibly the same product.
 
 Everything is generated from one vector definition by
@@ -185,7 +185,7 @@ Two things about this that are easy to get wrong:
 - **The monochrome layer uses only the alpha channel** — the colour is discarded and replaced by
   the wallpaper theme. Flattened naively, the cards, the wallet and the clasp merge into one
   unreadable blob. The mask therefore paints a transparent gap around every shape before filling
-  it, and knocks the sprout out as a hole.
+  it, and knocks the clasp button out as a hole.
 
 ## Native surfaces
 

@@ -69,22 +69,6 @@ const SHAPES = [
 ];
 
 /**
- * Two leaves and a stem, drawn on the wallet face left of the clasp. Money that
- * grows — and at 48px the only part of the mark still legible, which is why it
- * is also what the monochrome layer knocks out.
- */
-const SPROUT = {
-  stem: 'M 548 560 C 536 632 532 690 532 744',
-  stemWidth: 18,
-  leaves: [
-    'M 536 648 C 604 627 634 579 624 508 C 556 529 526 577 536 648 Z',
-    'M 520 664 C 464 661 434 631 432 574 C 488 577 518 607 520 664 Z',
-  ],
-  // Drawn centred on (533,628); moved onto the wallet face, clear of the clasp.
-  place: 'translate(420 595) translate(-533 -628)',
-};
-
-/**
  * Bounding box of everything above, and the scale that fits its furthest point
  * inside the guaranteed-visible circle (radius 341 of 1024). Recompute both if
  * the geometry moves.
@@ -103,16 +87,10 @@ const grow = (s, g) =>
     ? { rect: { x: s.rect.x - g, y: s.rect.y - g, w: s.rect.w + g * 2, h: s.rect.h + g * 2, r: s.rect.r + g } }
     : { circle: { cx: s.circle.cx, cy: s.circle.cy, r: s.circle.r + g } };
 
-const sprout = (fill) => `<g transform="${SPROUT.place}">
-      <path d="${SPROUT.stem}" fill="none" stroke="${fill}" stroke-width="${SPROUT.stemWidth}" stroke-linecap="round"/>
-      ${SPROUT.leaves.map((d) => `<path d="${d}" fill="${fill}"/>`).join('\n      ')}
-    </g>`;
-
 /** @param scale 1 draws the art as defined; the adaptive foreground shrinks. */
-const art = (scale, sproutFill = palette.ink) =>
+const art = (scale) =>
   `<g transform="translate(512 512) scale(${scale}) translate(${-BBOX.cx} ${-BBOX.cy})">
     ${SHAPES.map((s) => draw(s, s.fill)).join('\n    ')}
-    ${sprout(sproutFill)}
   </g>`;
 
 const GROUND = `<defs>
@@ -147,8 +125,8 @@ const background = svg('', GROUND);
  * is discarded and replaced by the wallpaper theme. So the shapes have to be
  * separated by transparent gaps rather than by colour: flattened to a single
  * silhouette, the cards and the clasp would merge into an unreadable blob. The
- * mask paints a gap around every shape before filling it, and knocks the sprout
- * and the clasp button out as holes.
+ * mask paints a gap around every shape before filling it, and knocks the clasp
+ * button out as a hole.
  */
 const GAP = 16;
 
@@ -160,7 +138,7 @@ const GAP = 16;
  * this image's alpha, so the shapes have to be separated by transparent gaps
  * rather than by colour. Flattened to one silhouette, the cards and the clasp
  * merge into an unreadable blob. The mask paints a gap around every shape
- * before filling it, and knocks the sprout and the clasp button out as holes.
+ * before filling it, and knocks the clasp button out as a hole.
  *
  * `gap` is a parameter and not a constant for exactly the reason the glyph rule
  * in AGENTS.md exists: a gap is measured in the FINAL pixels, not in these
@@ -181,7 +159,6 @@ const silhouette = (scale, gap) =>
             .filter(Boolean)
             .join('\n        ')
         ).join('\n        ')}
-        ${sprout('#000')}
       </g>
     </mask>
   </defs>

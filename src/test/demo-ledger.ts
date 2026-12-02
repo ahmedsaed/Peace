@@ -24,6 +24,7 @@ import { createRecord, createTransfer } from '../db/repo/transactions';
 import { settings } from '../db/schema';
 import { accountId, catId, seedDefaults } from '../db/seed';
 import { addMonths, periodOf } from '../lib/period';
+import { toYmd } from '../lib/recurrence';
 import type { TestDb } from './db';
 
 /** mulberry32 — tiny, seeded, and the same on every machine. */
@@ -71,6 +72,14 @@ export function buildDemoLedger(db: TestDb, now: Date): DemoSummary {
   let records = 0;
   const at = (y: number, m: number, d: number, hour = 12, minute = 0) => new Date(y, m, d, hour, minute);
   const past = (date: Date) => date.getTime() <= now.getTime();
+  /**
+   * A standing order is owed from the START of its day, not from the hour its
+   * record is stamped with — so a rule-backed record is posted once its day has
+   * arrived, capped at now. Gating it on `past` left the 11:00 transfer unposted
+   * every morning of the 2nd while the rule already showed it as due.
+   */
+  const ruled = (when: Date): Date | null =>
+    toYmd(when) <= toYmd(now) ? new Date(Math.min(when.getTime(), now.getTime())) : null;
 
   const spend = (account: string, category: string, minor: number, when: Date, note: string | null = null, tags: string[] = []) => {
     if (!past(when)) return;
@@ -78,13 +87,15 @@ export function buildDemoLedger(db: TestDb, now: Date): DemoSummary {
     if (tags.length > 0) setRecordTags(db, row.id, tags);
     records++;
   };
-  const earn = (account: string, category: string, minor: number, when: Date, note: string | null = null, ruleId: string | null = null) => {
-    if (!past(when)) return;
+  const earn = (account: string, category: string, minor: number, stamp: Date, note: string | null = null, ruleId: string | null = null) => {
+    const when = ruleId ? ruled(stamp) : past(stamp) ? stamp : null;
+    if (!when) return;
     createRecord(db, { type: 'income', accountId: account, categoryId: catId(category), amountMinor: minor, currency: DEMO_CURRENCY, homeCurrency: DEMO_CURRENCY, occurredAt: when, note, recurringRuleId: ruleId });
     records++;
   };
-  const move = (from: string, to: string, minor: number, when: Date, note: string, ruleId: string | null = null) => {
-    if (!past(when)) return;
+  const move = (from: string, to: string, minor: number, stamp: Date, note: string, ruleId: string | null = null) => {
+    const when = ruleId ? ruled(stamp) : past(stamp) ? stamp : null;
+    if (!when) return;
     createTransfer(db, { fromAccountId: from, toAccountId: to, amountMinor: minor, currency: DEMO_CURRENCY, homeCurrency: DEMO_CURRENCY, occurredAt: when, note, recurringRuleId: ruleId });
     records++;
   };
@@ -111,12 +122,14 @@ export function buildDemoLedger(db: TestDb, now: Date): DemoSummary {
     if (rand() < 0.3) earn(SAVINGS, 'interest', dollars(12, 25), at(y, m, days, 8), 'Savings interest');
 
     // Standing orders (rent and Netflix by rule; utilities by hand)
-    if (past(at(y, m, 3, 10))) {
-      createRecord(db, { type: 'expense', accountId: BANK, categoryId: catId('home'), amountMinor: 160_000, homeCurrency: DEMO_CURRENCY, occurredAt: at(y, m, 3, 10), note: 'Rent', recurringRuleId: rentRule });
+    const rentOn = ruled(at(y, m, 3, 10));
+    if (rentOn) {
+      createRecord(db, { type: 'expense', accountId: BANK, categoryId: catId('home'), amountMinor: 160_000, homeCurrency: DEMO_CURRENCY, occurredAt: rentOn, note: 'Rent', recurringRuleId: rentRule });
       records++;
     }
-    if (past(at(y, m, 12, 7))) {
-      createRecord(db, { type: 'expense', accountId: VISA, categoryId: catId('entertainment'), amountMinor: 1_549, homeCurrency: DEMO_CURRENCY, occurredAt: at(y, m, 12, 7), note: 'Netflix', recurringRuleId: netflixRule });
+    const netflixOn = ruled(at(y, m, 12, 7));
+    if (netflixOn) {
+      createRecord(db, { type: 'expense', accountId: VISA, categoryId: catId('entertainment'), amountMinor: 1_549, homeCurrency: DEMO_CURRENCY, occurredAt: netflixOn, note: 'Netflix', recurringRuleId: netflixRule });
       records++;
     }
     move(BANK, SAVINGS, 60_000, at(y, m, 2, 11), 'Monthly saving', savingsRule);
