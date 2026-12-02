@@ -2,7 +2,7 @@
   "expo": {
     "name": "Peace",
     "slug": "peace",
-    "version": "1.38.3",
+    "version": "1.38.4",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "peace",

@@ -14,6 +14,11 @@
         <rect x="650" y="520" width="180" height="150" rx="48" fill="#fff"/>
         <circle cx="748" cy="595" r="66" fill="#000"/>
         <circle cx="748" cy="595" r="30" fill="#000"/>
+        <g transform="translate(435.5 603) rotate(-42) scale(0.76)">
+      <path d="M 0 -76 C -4 -104 -14 -128 -30 -148" fill="none" stroke="#000" stroke-width="16" stroke-linecap="round"/>
+      <path d="M 0 -76 C 18 -110 66 -122 100 -102 C 138 -78 136 -14 112 36 C 88 86 44 122 0 164 C -44 122 -88 86 -112 36 C -136 -14 -138 -78 -100 -102 C -66 -122 -18 -110 0 -76 Z" fill="#000"/>
+      <path d="M 0 -64 C 4 0 4 70 0 136" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+    </g>
       </g>
     </mask>
   </defs>

@@ -69,6 +69,50 @@ const SHAPES = [
 ];
 
 /**
+ * A pothos leaf resting on the wallet face: the houseplant that asks for a
+ * little regular attention and very little else, which is the whole pitch.
+ * (The first mark had an upright sprout here, which read as "money that grows"
+ * — an investing app's promise, not this one's. It was dropped in 1.38.3.)
+ *
+ * Drawn UPRIGHT about its own origin — notch at the top, tip at the bottom —
+ * because a pothos only reads as one when the heart is unmistakable: two ROUND
+ * lobes and convex sides sweeping into the point. Laid on its side, or built
+ * from a stretched heart curve, it read as an arrowhead. Then rotated so the tip
+ * hangs to the lower right, and the stalk leaves the notch.
+ *
+ * `place` centres the leaf AND stalk together on the open face left of the
+ * clasp (x 200-650, y 430-760, centre 425,595). Their bounding box sits
+ * (-10.5,-8) from the rotation origin at this scale, so the origin goes at
+ * (435.5,603). Moving the stalk, the scale or the angle moves that offset:
+ * rasterise the leaf alone, `trim()` it with sharp and read the box back.
+ *
+ * The vein is cut in the wallet's colour, and the stalk stays at 16 units: at
+ * 48px it is a pixel and a half, which is as thin as it can go and still be
+ * there.
+ */
+const LEAF = {
+  outline: [
+    'M 0 -76',
+    'C 18 -110 66 -122 100 -102',
+    'C 138 -78 136 -14 112 36',
+    'C 88 86 44 122 0 164',
+    'C -44 122 -88 86 -112 36',
+    'C -136 -14 -138 -78 -100 -102',
+    'C -66 -122 -18 -110 0 -76 Z',
+  ].join(' '),
+  vein: 'M 0 -64 C 4 0 4 70 0 136',
+  stalk: 'M 0 -76 C -4 -104 -14 -128 -30 -148',
+  place: 'translate(435.5 603) rotate(-42) scale(0.76)',
+};
+
+/** The leaf in `fill`, its vein in `veinFill` (the wallet, or a mask's white). */
+const leaf = (fill, veinFill) => `<g transform="${LEAF.place}">
+      <path d="${LEAF.stalk}" fill="none" stroke="${fill}" stroke-width="16" stroke-linecap="round"/>
+      <path d="${LEAF.outline}" fill="${fill}"/>
+      <path d="${LEAF.vein}" fill="none" stroke="${veinFill}" stroke-width="12" stroke-linecap="round"/>
+    </g>`;
+
+/**
  * Bounding box of everything above, and the scale that fits its furthest point
  * inside the guaranteed-visible circle (radius 341 of 1024). Recompute both if
  * the geometry moves.
@@ -91,6 +135,7 @@ const grow = (s, g) =>
 const art = (scale) =>
   `<g transform="translate(512 512) scale(${scale}) translate(${-BBOX.cx} ${-BBOX.cy})">
     ${SHAPES.map((s) => draw(s, s.fill)).join('\n    ')}
+    ${leaf(palette.ink, WALLET)}
   </g>`;
 
 const GROUND = `<defs>
@@ -126,7 +171,7 @@ const background = svg('', GROUND);
  * separated by transparent gaps rather than by colour: flattened to a single
  * silhouette, the cards and the clasp would merge into an unreadable blob. The
  * mask paints a gap around every shape before filling it, and knocks the clasp
- * button out as a hole.
+ * button and the leaf out as holes (the leaf's vein stays solid, so it survives).
  */
 const GAP = 16;
 
@@ -138,7 +183,7 @@ const GAP = 16;
  * this image's alpha, so the shapes have to be separated by transparent gaps
  * rather than by colour. Flattened to one silhouette, the cards and the clasp
  * merge into an unreadable blob. The mask paints a gap around every shape
- * before filling it, and knocks the clasp button out as a hole.
+ * before filling it, and knocks the clasp button and the leaf out as holes.
  *
  * `gap` is a parameter and not a constant for exactly the reason the glyph rule
  * in AGENTS.md exists: a gap is measured in the FINAL pixels, not in these
@@ -159,6 +204,7 @@ const silhouette = (scale, gap) =>
             .filter(Boolean)
             .join('\n        ')
         ).join('\n        ')}
+        ${leaf('#000', '#fff')}
       </g>
     </mask>
   </defs>
