@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.38.3",
+    "notes": [
+      "A simpler icon: the wallet stays, the little plant on it is gone."
+    ]
+  },
+  {
     "version": "1.38.0",
     "notes": [
       "Swipe the chart on Analysis for two new views. Pace shows whether this month is running ahead of or behind your usual month, and where it is heading. Weekdays shows which days of the week cost you the most."
