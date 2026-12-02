@@ -13,5 +13,10 @@
     <rect x="200" y="430" width="560" height="330" rx="66" fill="#3F8055"/>
     <rect x="650" y="520" width="180" height="150" rx="48" fill="#4A9463"/>
     <circle cx="748" cy="595" r="30" fill="#E3A33C"/>
+    <g transform="translate(435.5 603) rotate(-42) scale(0.76)">
+      <path d="M 0 -76 C -4 -104 -14 -128 -30 -148" fill="none" stroke="#EFE4CE" stroke-width="16" stroke-linecap="round"/>
+      <path d="M 0 -76 C 18 -110 66 -122 100 -102 C 138 -78 136 -14 112 36 C 88 86 44 122 0 164 C -44 122 -88 86 -112 36 C -136 -14 -138 -78 -100 -102 C -66 -122 -18 -110 0 -76 Z" fill="#EFE4CE"/>
+      <path d="M 0 -64 C 4 0 4 70 0 136" fill="none" stroke="#3F8055" stroke-width="12" stroke-linecap="round"/>
+    </g>
   </g>
 </svg>
