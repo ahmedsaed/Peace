@@ -2,8 +2,9 @@
   {
     "version": "1.39.0",
     "notes": [
-      "Bank messages now learn from how you filed the same payee before. Pay the same shop or person a few times and the next message from them lands in the category you always use, even when the bank only gives a masked name or a phone number.",
-      "Peace shows Gemini your similar earlier records with their figures hidden. You can turn this off under Settings › AI › Bank messages › Learn from past records."
+      "Bank messages now learn from how you filed the same shop or person before, even when the bank only shows a masked name or a phone number.",
+      "Gemini sees your similar earlier records with their figures hidden. Turn it off under Settings › AI › Bank messages.",
+      "Peace now uses Gemini 4 Hydrogen unless you chose another model. Bank messages are read about four times faster on it."
     ]
   },
   {

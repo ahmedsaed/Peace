@@ -290,16 +290,29 @@ export type GeminiModel = {
 };
 
 /**
- * Which models a key may actually call.
+ * Which models a key may actually call AND get a text answer from.
  *
- * Filtered on `generateContent` and nothing else. That is the API's OWN
- * declaration of what a model can do, so it stays right as Google adds and
- * retires them — where a hand-kept list of names to exclude is a parallel rule
- * that goes stale the first week nobody updates it. An embedding model does not
- * advertise `generateContent` and so never appears; a model that advertises it
- * and then cannot read a photo answers with Google's own error, which this
- * module now passes through verbatim.
+ * `generateContent` is the API's own declaration and it is still checked — an
+ * embedding model never advertises it. But it stopped being enough on its own:
+ * Google now serves speech (`-tts`), image (`-image`, "Nano Banana"), music
+ * (`lyria`), transcription, robotics and computer-use models through the same
+ * method, and the picker offered every one of them. Choosing one broke every
+ * AI feature at once, because none of them returns the JSON or the prose this
+ * app asks for. The API has no field that says "answers in text".
+ *
+ * So two rules on top, both about KINDS rather than names. The id must be a
+ * Gemini model — Gemma, Lyria and the agent products are other families with
+ * other contracts. And it must not name an output that is not text. Those
+ * words describe what a model PRODUCES, which changes far more slowly than the
+ * model names do; a new Flash or a new Gemini generation passes without any
+ * edit here.
  */
+const NOT_TEXT = /(^|-)(tts|image|banana|transcribe|robotics|computer-use|embedding|audio|live)(-|$)/;
+
+export function answersInText(id: string): boolean {
+  return id.startsWith('gemini-') && !NOT_TEXT.test(id);
+}
+
 export function parseModelList(body: unknown): GeminiModel[] {
   const models = (body as { models?: unknown } | null)?.models;
   if (!Array.isArray(models)) return [];
@@ -314,7 +327,7 @@ export function parseModelList(body: unknown): GeminiModel[] {
     if (!Array.isArray(methods) || !methods.includes('generateContent')) continue;
 
     const id = name.replace(/^models\//, '');
-    if (id === '') continue;
+    if (id === '' || !answersInText(id)) continue;
 
     out.push({
       id,

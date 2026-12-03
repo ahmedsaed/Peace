@@ -53,8 +53,21 @@ export const SETTING_DEFAULTS = {
    * across read exactly like the day you spent them.
    */
   showTotal: true as boolean,
-  /** Which Gemini model the AI features call. Not a secret. */
-  geminiModel: 'gemini-flash-latest' as string,
+  /**
+   * Which Gemini model the AI features call. Not a secret.
+   *
+   * Gemini 4 Hydrogen, Google's Flash tier, PINNED rather than an alias.
+   * MEASURED on real bank messages, December 2026: median 4.8s and nothing
+   * over 18s, where `gemini-flash-latest` (then 3.8 Flash) took a median 20s
+   * and up to 61s — with the same answers on every message and every trap. The
+   * price is the same once 3.8 Flash's rises on 1 January 2027. A `-latest`
+   * alias also changes model under the app with two weeks' notice to whoever
+   * reads Google's emails; a pinned id changes when this line does.
+   *
+   * Only reaches installs with NO stored choice. A row is written only when
+   * somebody picks in Settings › AI › Model, so anyone who picked keeps it.
+   */
+  geminiModel: 'gemini-4-hydrogen' as string,
   /**
    * Whose SMS messages are worth reading — "CIB", "QNB", a short code.
    *
@@ -143,7 +156,7 @@ export const SETTING_DEFAULTS = {
    * different jobs with different trade-offs — a cheap fast model is right for
    * the first and may fumble the second — so they are chosen apart.
    */
-  assistantModel: 'gemini-flash-latest' as string,
+  assistantModel: 'gemini-4-hydrogen' as string,
   /**
    * Penny's "Your rules": the user's own instructions, appended to her system
    * prompt after the shipped ones, which still win where the two conflict
