@@ -47,8 +47,19 @@ export type FunctionDeclaration = {
  * Long, because one step can be a model reasoning over several tool results —
  * and still finite, because a captive portal must not leave the screen
  * thinking forever.
+ *
+ * 120s: a single short structured read was measured taking up to 61s before
+ * its first byte (see `READ_TIMEOUT_MS`), and a Penny step carries far more.
  */
-export const CHAT_TIMEOUT_MS = 90_000;
+export const CHAT_TIMEOUT_MS = 120_000;
+
+/**
+ * How long a streamed reply may go SILENT before it is given up.
+ *
+ * The longest silence is before the first byte, which is the same queue the
+ * measured 61s came from — so 45s abandoned replies Google was still preparing.
+ */
+export const STREAM_IDLE_MS = 90_000;
 
 export function buildChatRequest(
   system: string,
@@ -213,7 +224,7 @@ export async function chatStepStreaming(
   request: { system: string; contents: Content[]; tools: FunctionDeclaration[] },
   {
     fetchImpl = fetch,
-    idleMs = 45_000,
+    idleMs = STREAM_IDLE_MS,
     signal,
     onText,
   }: {

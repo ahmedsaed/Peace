@@ -8,6 +8,7 @@ import {
   checkGeminiKey,
   listModels,
   parseModelList,
+  readBankMessage,
   readReceipt,
   reasonOf,
 } from './gemini';
@@ -410,6 +411,40 @@ describe('reading a receipt end to end', () => {
     await expect(
       readReceipt('key', 'm', IMAGE, 'image/jpeg', { fetchImpl: hang, timeoutMs: 10 })
     ).rejects.toThrow(/Could not reach Gemini/);
+  });
+
+  /**
+   * A bank message has nobody waiting on it, so it waits LONGER than a receipt.
+   *
+   * Measured: identical requests took 2 to 61 seconds. At the old 30s a message
+   * was abandoned while Google was still working on it, retried into the same
+   * queue, abandoned again, and parked until the next launch — four times in a
+   * row for one message on the emulator.
+   */
+  it('lets a bank read run past a minute, and still gives up in the end', async () => {
+    jest.useFakeTimers();
+    try {
+      const hang = jest.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+          })
+      ) as unknown as typeof fetch;
+      let settled = false;
+      const read = readBankMessage('key', 'm', 'prompt', {}, { fetchImpl: hang }).finally(() => {
+        settled = true;
+      });
+      read.catch(() => {});
+
+      await jest.advanceTimersByTimeAsync(65_000);
+      expect(settled).toBe(false);
+
+      await jest.advanceTimersByTimeAsync(30_000);
+      expect(settled).toBe(true);
+      await expect(read).rejects.toThrow(GeminiError);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   /**

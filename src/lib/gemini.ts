@@ -40,8 +40,25 @@ const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
  * JPEG is genuinely slower, and a user who has just photographed a receipt is
  * watching the screen — but without a ceiling a captive portal leaves the
  * button spinning and they cannot tell whether to wait or to type.
+ *
+ * 60s, not 30. MEASURED, December 2026: identical requests to
+ * `gemini-flash-latest` took anywhere from 2 to 61 seconds, and the spread had
+ * nothing to do with the request — the same prompt ran 7s, 23s, 7s and 42s, and
+ * calls with thinking switched off were no faster. At 30s roughly one read in
+ * five was abandoned while Google was still working on it, and the user was
+ * told to try again into the same queue.
  */
-export const READ_TIMEOUT_MS = 30_000;
+export const READ_TIMEOUT_MS = 60_000;
+
+/**
+ * A bank message has nobody waiting on it.
+ *
+ * It is read in the background and its row shows a spinner meanwhile, so the
+ * only cost of waiting is the spinner; the cost of giving up is a message
+ * parked until the next launch. Long enough for the slowest answer measured
+ * (61s) with room to spare.
+ */
+export const BANK_READ_TIMEOUT_MS = 90_000;
 
 /**
  * A failure talking to Gemini.
@@ -753,7 +770,7 @@ export async function readBankMessage(
   model: string,
   prompt: string,
   responseSchema: unknown,
-  { timeoutMs = READ_TIMEOUT_MS, fetchImpl = fetch }: { timeoutMs?: number; fetchImpl?: typeof fetch } = {}
+  { timeoutMs = BANK_READ_TIMEOUT_MS, fetchImpl = fetch }: { timeoutMs?: number; fetchImpl?: typeof fetch } = {}
 ): Promise<unknown> {
   return generateJson(apiKey, model, [{ text: prompt }], responseSchema, {
     timeoutMs,
