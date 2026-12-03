@@ -41,7 +41,8 @@ export default function RecordingSettings() {
   // own rather than being something you achieve by deselecting.
   const accountOptions: PickerOption[] = [
     { id: '', label: 'First account', icon: 'dots', detail: 'No preference' },
-    ...accounts.map((a) => ({
+    // Not a set-aside account: a new record must not open on the emergency fund.
+    ...accounts.filter((a) => !a.setAside).map((a) => ({
       id: a.id,
       label: a.name,
       icon: a.icon,

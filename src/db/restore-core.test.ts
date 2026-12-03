@@ -28,7 +28,8 @@ import {
   tableExists,
   validateBackup,
 } from './restore-core';
-import { accountId, catId, seedDefaults } from './seed';
+import { categories } from './schema';
+import { accountId, catId, defaultAccounts, defaultCategories, seedDefaults } from './seed';
 import { ensureTag, setRecordTags } from './repo/tags';
 import { createRecord, createTransfer } from './repo/transactions';
 
@@ -84,7 +85,16 @@ function fill(target: FileDb, note: string) {
  * an old build actually wrote.
  */
 function fillOld(target: FileDb, note: string) {
-  seedDefaults(target.db);
+  // Accounts too: `set_aside` is newer than the cut-off, and `seedDefaults`
+  // goes through drizzle. Categories have not changed since, so they still can.
+  const account = target.sqlite.prepare(
+    `INSERT INTO accounts (id, name, type, currency, icon, color, sort_order)
+     VALUES (@id, @name, @type, @currency, @icon, @color, @sortOrder)`
+  );
+  for (const a of defaultAccounts()) account.run(a);
+  const cats = defaultCategories();
+  target.db.insert(categories).values(cats.filter((c) => !c.parentId)).run();
+  target.db.insert(categories).values(cats.filter((c) => c.parentId)).run();
   const insert = target.sqlite.prepare(
     `INSERT INTO transactions
        (id, account_id, category_id, amount_minor, currency, note, occurred_at, transfer_pair_id, counter_account_id)

@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -23,7 +23,7 @@ import { accountBalance } from '@/db/repo/adjust';
 import { bpToPercent, hasCardProfile, isLiability, percentToBp } from '@/lib/liability';
 import { useSetting } from '@/state/settings';
 import { useMoney } from '@/state/money';
-import { useTheme } from '@/state/theme';
+import { useSwitchColors, useTheme } from '@/state/theme';
 
 const TYPES: { value: Account['type']; label: string }[] = [
   { value: 'cash', label: 'Cash' },
@@ -65,6 +65,8 @@ export default function AccountScreen() {
   const [cashFee, setCashFee] = useState(bpToPercent(existing?.cashFeeBp ?? null));
   const [icon, setIcon] = useState(existing?.icon ?? 'wallet');
   const [color, setColor] = useState(existing?.color ?? '#6B5B4A');
+  const [setAside, setSetAside] = useState(existing?.setAside ?? false);
+  const switchColors = useSwitchColors();
   const [sheet, setSheet] = useState<'currency' | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Re-read after a correction rather than kept in sync by hand: the balance is
@@ -113,6 +115,7 @@ export default function AccountScreen() {
         cashFeeBp: card ? percentToBp(cashFee) : null,
         icon,
         color,
+        setAside,
       };
       if (existing) updateAccount(db, existing.id, patch);
       else createAccount(db, patch);
@@ -221,6 +224,28 @@ export default function AccountScreen() {
             </View>
           </View>
         ) : null}
+
+        {/* SET ASIDE: an emergency fund, put away on purpose. Worded as what
+            the switch DOES ("count in Now") rather than as a kind of account —
+            a savings account used for everyday money stays on, and only money
+            somebody has decided not to live on comes off. */}
+        <View className="mb-4 flex-row items-center gap-3 rounded-lg bg-surface px-4 py-3">
+          <View className="flex-1">
+            <Text className="text-base text-ink">Count in Now</Text>
+            <Text className="text-xs leading-4 text-muted">
+              {setAside
+                ? 'Set aside: its balance stays out of Now and it is off the record screen’s account list. Its records still count as income and expense.'
+                : 'Turn off for money you have put away, like an emergency fund, so Now shows only what you can spend.'}
+            </Text>
+          </View>
+          <Switch
+            value={!setAside}
+            onValueChange={(on) => setSetAside(!on)}
+            testID="account-count-in-now"
+            accessibilityLabel="Count in Now"
+            {...switchColors}
+          />
+        </View>
 
         <Field label="Colour">
           <ColorPicker value={color} onChange={setColor} />

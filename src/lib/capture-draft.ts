@@ -32,7 +32,7 @@ export type DraftCapture = {
   postedAt: Date;
 };
 
-export type DraftAccount = { id: string; type: AccountKind; currency: string };
+export type DraftAccount = { id: string; type: AccountKind; currency: string; setAside?: boolean };
 
 export type CaptureDraft = {
   /** A withdrawal is a TRANSFER into cash, never spending. Null when unread. */
@@ -69,6 +69,8 @@ export function captureDraft(
   const account =
     accounts.find((a) => a.id === capture.matchedAccountId) ??
     accounts.find((a) => a.id === ctx.defaultAccountId) ??
+    // An emergency fund is never the guess for a message that named no card.
+    accounts.find((a) => !a.setAside) ??
     accounts[0] ??
     null;
 
@@ -82,7 +84,7 @@ export function captureDraft(
 
   // Cash out of a machine lands in cash: right nearly always, one tap to change.
   const cash = capture.isWithdrawal
-    ? accounts.find((a) => a.type === 'cash' && a.id !== account?.id)
+    ? accounts.find((a) => a.type === 'cash' && !a.setAside && a.id !== account?.id)
     : undefined;
 
   const accountCurrency = account?.currency ?? null;

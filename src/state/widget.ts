@@ -38,7 +38,7 @@ function writeWidget(): void {
     const summary = periodSummary(db, period, currency);
     const budgets = listBudgets(db, period, currency);
     const headline = settings.carryOver
-      ? { label: 'Now' as const, minor: broughtForward(db, period, currency).amountMinor + summary.balanceMinor }
+      ? { label: 'Now' as const, minor: broughtForward(db, period, currency).amountMinor + summary.positionMinor }
       : { label: 'Balance' as const, minor: summary.balanceMinor };
 
     const snapshot = widgetSnapshot(

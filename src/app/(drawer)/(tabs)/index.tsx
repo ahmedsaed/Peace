@@ -53,6 +53,8 @@ const EMPTY_SUMMARY: PeriodSummary = {
   incomeMinor: 0,
   adjustmentMinor: 0,
   balanceMinor: 0,
+  positionMinor: 0,
+  setAsideMinor: 0,
   unvaluedCount: 0,
 };
 
@@ -192,8 +194,10 @@ export default function RecordsScreen() {
     }
   }
 
-  // The position at the end of the month being viewed.
-  const running = carried.amountMinor + summary.balanceMinor;
+  // The position at the end of the month being viewed — what you can SPEND, so
+  // the month's part is `positionMinor`: money put aside leaves it, interest
+  // earned in a set-aside account does not join it.
+  const running = carried.amountMinor + summary.positionMinor;
   // WHAT THE THIRD CELL IS, in one place. The header and the sheet behind it
   // both need the label and the figure, and two copies of the same ternary is
   // two chances for a sheet to explain a number the cell above it is not
@@ -516,6 +520,7 @@ export default function RecordsScreen() {
           incomeMinor={summary.incomeMinor}
           expenseMinor={summary.expenseMinor}
           adjustmentMinor={summary.adjustmentMinor}
+          setAsideMinor={carryOver ? summary.setAsideMinor : 0}
         />
       ) : null}
 

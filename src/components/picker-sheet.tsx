@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { Fragment, useCallback, useEffect, useRef } from 'react';
 import { Modal, Pressable, ScrollView, Text, View, type LayoutRectangle } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -16,6 +16,12 @@ export type PickerOption = {
   detail?: string;
   /** Colours the detail. A negative balance in the muted grey reads as fine. */
   detailTone?: 'neutral' | 'negative';
+  /**
+   * A heading drawn ABOVE this row — set on the first row of a group, e.g.
+   * "Set aside" over the accounts kept out of Now. A sibling of the rows, so
+   * their measured positions (and the scroll to the selection) still hold.
+   */
+  heading?: string;
 };
 
 /**
@@ -133,8 +139,13 @@ export function PickerSheet({
           {options.map((option) => {
             const selected = option.id === selectedId;
             return (
+              <Fragment key={option.id}>
+              {option.heading ? (
+                <Text className="px-5 pb-1 pt-4 text-[10px] uppercase tracking-widest text-muted">
+                  {option.heading}
+                </Text>
+              ) : null}
               <Pressable
-                key={option.id}
                 onPress={() => onSelect(option.id)}
                 onLayout={(event) => {
                   rows.current.set(option.id, event.nativeEvent.layout);
@@ -173,6 +184,7 @@ export function PickerSheet({
                 ) : null}
                 {selected ? <Text className="text-base text-accent">✓</Text> : null}
               </Pressable>
+              </Fragment>
             );
           })}
         </ScrollView>

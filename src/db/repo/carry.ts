@@ -2,7 +2,7 @@ import { and, eq, lt, sql, type SQL } from 'drizzle-orm';
 import { type BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 
 import { periodBounds, type Period } from '../../lib/period';
-import { movesAccountBalance, movesPosition } from './predicates';
+import { movesAccountBalance, movesPosition, movesSpendable } from './predicates';
 import * as schema from '../schema';
 import { accounts, transactions, type Account } from '../schema';
 
@@ -62,6 +62,9 @@ export function broughtForward(
       unvalued: sql<number>`coalesce(sum(case when upper(${accounts.currency}) <> ${home} and ${accounts.openingBalance} <> 0 then 1 else 0 end), 0)`,
     })
     .from(accounts)
+    // A set-aside account's opening balance is money put away, not money to
+    // spend — the same rule `movesSpendable` applies to its records.
+    .where(eq(accounts.setAside, false))
     .get();
 
   // Same valuation rule as every other total in the app: what cannot be valued
@@ -78,10 +81,9 @@ export function broughtForward(
     .where(
       and(
         lt(transactions.occurredAt, start),
-        // The POSITION, so adjustments count and transfers do not — see
-        // predicates.ts for why transfers are excluded rather than left to
-        // cancel.
-        movesPosition()
+        // What you can SPEND: adjustments count, transfers between counted
+        // accounts do not, and set-aside accounts stay out — predicates.ts.
+        movesSpendable()
       )
     )
     .get();
@@ -118,7 +120,7 @@ export function runningTotals(
 }
 
 /** Every account's balance summed, for the identity test. Home currency only. */
-export function totalHeld(db: Db, homeCurrency = 'EGP'): number {
+export function totalHeld(db: Db, homeCurrency = 'EGP', { spendableOnly = false } = {}): number {
   const home = sql`${homeCurrency.toUpperCase()}`;
 
   const opening = db
@@ -126,6 +128,7 @@ export function totalHeld(db: Db, homeCurrency = 'EGP'): number {
       total: sql<number>`coalesce(sum(case when upper(${accounts.currency}) = ${home} then ${accounts.openingBalance} else 0 end), 0)`,
     })
     .from(accounts)
+    .where(spendableOnly ? eq(accounts.setAside, false) : undefined)
     .get();
 
   const valued = sql<number>`case when upper(coalesce(${transactions.homeCurrency}, ${transactions.currency})) = ${home}
@@ -135,7 +138,13 @@ export function totalHeld(db: Db, homeCurrency = 'EGP'): number {
     .select({ total: sql<number>`coalesce(sum(${valued}), 0)` })
     .from(transactions)
     .innerJoin(accounts, eq(accounts.id, transactions.accountId))
-    .where(movesPosition())
+    // Summed per ACCOUNT here rather than through `movesSpendable`, so the
+    // identity test compares two different routes to the same number.
+    .where(
+      spendableOnly
+        ? and(eq(accounts.setAside, false), movesAccountBalance())
+        : movesPosition()
+    )
     .get();
 
   return Number(opening?.total ?? 0) + Number(moved?.total ?? 0);
@@ -172,6 +181,8 @@ export type AccountPosition = {
   icon: string | null;
   color: string | null;
   archived: boolean;
+  /** Money put away on purpose: listed, but outside "Now" (`movesSpendable`). */
+  setAside: boolean;
   /** Its opening balance and every month before this one. */
   beforeMinor: number;
   /** What the month being viewed did to it. */
@@ -292,6 +303,7 @@ export function positionByAccount(
         icon: account.icon,
         color: account.color,
         archived: account.archived,
+        setAside: account.setAside,
         beforeMinor,
         monthMinor,
         amountMinor: beforeMinor + monthMinor,

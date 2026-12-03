@@ -19,6 +19,7 @@ import m0014 from './0014_wonderful_gambit.sql';
 import m0015 from './0015_small_sandman.sql';
 import m0016 from './0016_elite_next_avengers.sql';
 import m0017 from './0017_superb_monster_badoon.sql';
+import m0018 from './0018_demonic_mad_thinker.sql';
 
   export default {
     journal,
@@ -40,7 +41,8 @@ m0013,
 m0014,
 m0015,
 m0016,
-m0017
+m0017,
+m0018
     }
   }
   

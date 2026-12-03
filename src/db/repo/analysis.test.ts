@@ -369,8 +369,8 @@ describe('cashFlowPeak', () => {
   it('is the tallest bar of either kind', () => {
     expect(
       cashFlowPeak([
-        { period: '2026-07', incomeMinor: 100, expenseMinor: 400, netMinor: -300 },
-        { period: '2026-08', incomeMinor: 900, expenseMinor: 200, netMinor: 700 },
+        { period: '2026-07', incomeMinor: 100, expenseMinor: 400, netMinor: -300, positionMinor: -300 },
+        { period: '2026-08', incomeMinor: 900, expenseMinor: 200, netMinor: 700, positionMinor: 700 },
       ])
     ).toBe(900);
   });

@@ -48,6 +48,16 @@ export default function AccountsScreen() {
   }, []);
   const homeCurrency = useSetting('homeCurrency');
 
+  // Money put away on purpose, archived or not: it is in "All accounts" above
+  // and deliberately NOT in "Now", so the header says how much of the total
+  // that is — the two screens reconcile on the page rather than by trust.
+  const counted = accounts.filter((account) => !account.setAside);
+  const setAside = accounts.filter((account) => account.setAside);
+  const setAsideHeld = summaryByCurrency(
+    [...accounts, ...archived].filter((account) => account.setAside),
+    money
+  );
+
   const reload = useCallback(() => {
     setAccounts(listAccountsWithBalance(db));
     setArchived(listArchivedAccounts(db));
@@ -161,10 +171,15 @@ export default function AccountsScreen() {
             </Text>
           ))
         )}
+        {setAsideHeld ? (
+          <Text className="mt-1 text-xs text-muted" testID="accounts-set-aside-total">
+            {setAsideHeld} of it set aside, not in Now
+          </Text>
+        ) : null}
       </View>
 
       <ScrollView contentContainerClassName="p-4 gap-3">
-        {accounts.map((account) => (
+        {counted.map((account) => (
           <AccountRow
             key={account.id}
             account={account}
@@ -172,6 +187,24 @@ export default function AccountsScreen() {
             onLongPress={() => open(account)}
           />
         ))}
+
+        {/* Open, not collapsed like the archive: these are live accounts that
+            money still moves into. Only the heading says they are not in Now. */}
+        {setAside.length > 0 ? (
+          <View className="gap-3" testID="accounts-set-aside">
+            <Text className="px-1 pt-2 text-[10px] uppercase tracking-widest text-muted">
+              Set aside · not in Now
+            </Text>
+            {setAside.map((account) => (
+              <AccountRow
+                key={account.id}
+                account={account}
+                onPress={() => router.push({ pathname: '/account', params: { id: account.id } })}
+                onLongPress={() => open(account)}
+              />
+            ))}
+          </View>
+        ) : null}
 
         {/* The total above counts these, so the list has to account for them —
             a figure that includes money the screen never mentions is a screen
@@ -275,6 +308,11 @@ function capitalise(word: string): string {
  * nothing and the group is there to be opened.
  */
 function archivedSummary(rows: Row[], money: Money): string | undefined {
+  return summaryByCurrency(rows, money);
+}
+
+/** One figure for some accounts, or nothing when they span currencies. */
+function summaryByCurrency(rows: Row[], money: Money): string | undefined {
   if (rows.length === 0) return undefined;
   const currencies = new Set(rows.map((r) => r.currency));
   if (currencies.size !== 1) return undefined;

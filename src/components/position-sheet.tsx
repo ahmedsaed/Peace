@@ -47,6 +47,7 @@ export function PositionSheet({
   incomeMinor,
   expenseMinor,
   adjustmentMinor,
+  setAsideMinor,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -60,6 +61,8 @@ export function PositionSheet({
   incomeMinor: number;
   expenseMinor: number;
   adjustmentMinor: number;
+  /** `PeriodSummary.setAsideMinor` when the cell is "Now"; zero for "Balance". */
+  setAsideMinor: number;
 }) {
   const periodLabel = usePeriodLabel();
   const money = useMoney();
@@ -69,12 +72,20 @@ export function PositionSheet({
   // An archived account that is empty is finished business and only lengthens
   // the table. An ACTIVE one at zero stays: "Cash — E£0.00" is an answer, and a
   // list whose rows appear and disappear with the data is one you cannot scan.
-  const rows = accounts.filter(
+  //
+  // SET-ASIDE ACCOUNTS LEAVE THE TABLE when the cell is "Now": the columns add
+  // up to it, and their money is deliberately not in it. They are named under
+  // the table instead, so the money is never somewhere the sheet cannot say.
+  // "Balance" is the month's income less expense, which DOES include them.
+  const visibleRows = accounts.filter(
     (account) =>
       !account.archived ||
       account.amountMinor !== 0 ||
       account.unvaluedBefore + account.unvaluedMonth > 0
   );
+  const rows = running ? visibleRows.filter((account) => !account.setAside) : visibleRows;
+  const setAside = running ? visibleRows.filter((account) => account.setAside) : [];
+  const setAsideHeld = setAside.reduce((total, account) => total + account.amountMinor, 0);
 
   // The count the records header prints, arrived at the same way — the header
   // adds the carry scan's and the month's, and so does this. Two numbers for
@@ -265,15 +276,28 @@ export function PositionSheet({
                 testID="position-adjustment"
               />
             ) : null}
+            {/* Only when something set aside moved: money put away (or taken
+                back), and anything earned or spent inside those accounts,
+                which is income and expense above but not money you can spend. */}
+            {setAsideMinor !== 0 ? (
+              <Line
+                label="Set aside"
+                hint="Moved into, out of, or earned in accounts kept out of Now"
+                minor={setAsideMinor}
+                money={money}
+                home={homeCurrency}
+                testID="position-set-aside"
+              />
+            ) : null}
             <View className="mx-4 mt-1 flex-row items-center gap-3 border-t border-line pt-2.5">
               <Text className="flex-1 text-sm font-semibold text-ink">
                 {periodLabel(period)}
               </Text>
               <Figure
-                minor={incomeMinor + expenseMinor + adjustmentMinor}
+                minor={incomeMinor + expenseMinor + adjustmentMinor + setAsideMinor}
                 bold
                 tone={
-                  incomeMinor + expenseMinor + adjustmentMinor < 0
+                  incomeMinor + expenseMinor + adjustmentMinor + setAsideMinor < 0
                     ? 'text-expense'
                     : 'text-income'
                 }
@@ -283,6 +307,14 @@ export function PositionSheet({
               />
             </View>
           </View>
+
+          {setAside.length > 0 ? (
+            <Text className="px-4 pt-4 text-[11px] leading-4 text-muted" testID="position-set-aside-held">
+              {setAside.map((account) => account.name).join(', ')}{' '}
+              {setAside.length === 1 ? 'is' : 'are'} set aside and not in {label}:{' '}
+              {money(setAsideHeld, homeCurrency)}.
+            </Text>
+          ) : null}
 
           {/* The same sentence the records header carries, for the same reason:
               a figure that quietly leaves records out is worse than one that
