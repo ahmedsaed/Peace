@@ -74,8 +74,8 @@ export function PositionSheet({
   // list whose rows appear and disappear with the data is one you cannot scan.
   //
   // SET-ASIDE ACCOUNTS LEAVE THE TABLE when the cell is "Available": the columns add
-  // up to it, and their money is deliberately not in it. They are named under
-  // the table instead, so the money is never somewhere the sheet cannot say.
+  // up to it, and their money is deliberately not in it. The Accounts screen
+  // lists them, with how much of the total they hold.
   // "Balance" is the month's income less expense, which DOES include them.
   const visibleRows = accounts.filter(
     (account) =>
@@ -84,8 +84,6 @@ export function PositionSheet({
       account.unvaluedBefore + account.unvaluedMonth > 0
   );
   const rows = running ? visibleRows.filter((account) => !account.setAside) : visibleRows;
-  const setAside = running ? visibleRows.filter((account) => account.setAside) : [];
-  const setAsideHeld = setAside.reduce((total, account) => total + account.amountMinor, 0);
 
   // The count the records header prints, arrived at the same way — the header
   // adds the carry scan's and the month's, and so does this. Two numbers for
@@ -282,7 +280,6 @@ export function PositionSheet({
             {setAsideMinor !== 0 ? (
               <Line
                 label="Set aside"
-                hint="Moved to or from, or earned in, set-aside accounts"
                 minor={setAsideMinor}
                 money={money}
                 home={homeCurrency}
@@ -307,14 +304,6 @@ export function PositionSheet({
               />
             </View>
           </View>
-
-          {setAside.length > 0 ? (
-            <Text className="px-4 pt-4 text-[11px] leading-4 text-muted" testID="position-set-aside-held">
-              {setAside.map((account) => account.name).join(', ')}{' '}
-              {setAside.length === 1 ? 'is' : 'are'} set aside and not available:{' '}
-              {money(setAsideHeld, homeCurrency)}.
-            </Text>
-          ) : null}
 
           {/* The same sentence the records header carries, for the same reason:
               a figure that quietly leaves records out is worse than one that

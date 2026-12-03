@@ -107,8 +107,6 @@ appId: dev.merope.peace.oss
 - assertVisible:
     id: "position-set-aside"
     text: "-E£1,000.00"
-- assertVisible:
-    id: "position-set-aside-held"
 - takeScreenshot: 03-set-aside-sheet
 - tapOn:
     id: "position-close"
