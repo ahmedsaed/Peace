@@ -17,7 +17,6 @@ import { SetupCard } from '@/components/setup-card';
 import { Snackbar } from '@/components/snackbar';
 import { EmptyState, Fab, MonthHeader, Screen, SummaryTrio } from '@/components/screen';
 import { db } from '@/db/client';
-import { listAccountsWithBalance } from '@/db/repo/accounts';
 import {
   groupByDay,
   hasAnyRecords,
@@ -35,9 +34,10 @@ import {
 import { PositionSheet } from '@/components/position-sheet';
 import { recordSections } from '@/lib/record-sections';
 import { linkById, reversedBy } from '@/db/repo/reversal';
-import { dismissCapture, markSaved } from '@/db/repo/bank-captures';
+import { dismissCapture } from '@/db/repo/bank-captures';
+import { addFromCapture, canAddDirectly } from '@/db/repo/capture-records';
 import type { BankCapture } from '@/db/schema';
-import { createRecord, deleteRecord, restoreRecords } from '@/db/repo/transactions';
+import { deleteRecord, restoreRecords } from '@/db/repo/transactions';
 import { usePeriodState } from '@/state/period';
 import { useSetting } from '@/state/settings';
 import { useBankInbox } from '@/state/bank';
@@ -223,18 +223,6 @@ export default function RecordsScreen() {
    * waiting. The try/catch is for a genuine write failure — a deleted account,
    * say — not for a rule about ordering.
    */
-  /**
-   * Which account a message goes to.
-   *
-   * The default if one is set and still exists, otherwise the first — the same
-   * fallback the record screen uses, because a deleted default must not leave
-   * this unable to write anything.
-   */
-  function accountFor(): string | null {
-    const accounts = listAccountsWithBalance(db);
-    return accounts.find((a) => a.id === defaultAccountId)?.id ?? accounts[0]?.id ?? null;
-  }
-
   function handleDue(work: () => void) {
     try {
       work();
@@ -410,43 +398,27 @@ export default function RecordsScreen() {
         capture={actingCapture}
         currency={homeCurrency}
         onClose={() => setActingCapture(null)}
+        quickAdd={
+          actingCapture !== null &&
+          canAddDirectly(db, actingCapture, defaultAccountId, homeCurrency)
+        }
         onAdd={(capture) => {
           /**
-           * Written straight out when there is enough to write.
-           *
-           * The account is the default one and there is no category: a bank
-           * message names neither, and inventing them would be worse than a
-           * record the user can re-file in two taps. Anything less than a full
-           * amount and direction goes to the record screen instead, because a
-           * zero record is worse than typing one.
+           * The SAME draft the record screen opens with, through the same
+           * writers its Save uses (`repo/capture-records.ts`). When the draft
+           * needs a person — no amount, a rate, nowhere for the cash to go —
+           * nothing is written and the record screen opens on that draft.
            */
-          if (capture.amountMinor === null || capture.direction === null) {
-            setActingCapture(null);
-            router.push({ pathname: '/record', params: { fromCapture: capture.id } });
-            return;
-          }
+          // Stays false if the write throws: handleDue has said why, and
+          // opening the record screen on top of that alert would bury it.
+          let needsAPerson = false;
           handleDue(() => {
-            // The card the MESSAGE named, when it named one this ledger has.
-            // Its currency and its fees come with it — which is the whole
-            // reason a purchase on a foreign card stopped reading as EGP.
-            const account = capture.matchedAccountId ?? accountFor();
-            if (!account) throw new Error('No account to record this against.');
-            const record = createRecord(db, {
-              type: capture.direction === 'in' ? 'income' : 'expense',
-              accountId: account,
-              amountMinor: capture.amountMinor!,
-              currency: capture.currency ?? homeCurrency,
-              note: capture.merchant ?? capture.sender,
-              // DATED BY THE NOTIFICATION, to the second. The bank posts when
-              // the money moves, so this is the exact answer — and it is the
-              // one thing the model is never asked for.
-              occurredAt: capture.postedAt,
-            });
-            // After the write, never before: the same rule a recurring rule
-            // follows. Marking first and then failing loses the message.
-            markSaved(db, capture.id, record.id);
+            needsAPerson = addFromCapture(db, capture, { defaultAccountId, homeCurrency }) === null;
           });
           setActingCapture(null);
+          if (needsAPerson) {
+            router.push({ pathname: '/record', params: { fromCapture: capture.id } });
+          }
         }}
         onDismiss={(capture) => {
           handleDue(() => dismissCapture(db, capture.id));

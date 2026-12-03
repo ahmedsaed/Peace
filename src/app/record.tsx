@@ -21,7 +21,8 @@ import {
   type StagedAttachment,
 } from '@/db/attachments';
 import { listAttachments, syncAttachments } from '@/db/repo/attachments';
-import { getCapture, markSaved, similarSource } from '@/db/repo/bank-captures';
+import { getCapture, markSaved } from '@/db/repo/bank-captures';
+import { draftForCapture } from '@/db/repo/capture-records';
 import { AttachmentError } from '@/lib/attachment';
 import { GeminiError, readReceipt, readVoice, type VoiceClip } from '@/lib/gemini';
 import { isEmptyReading, matchCategory, receiptNote } from '@/lib/receipt';
@@ -64,8 +65,7 @@ import { flowKeyFace, flowKeySpoken, nextAction, type Sheet } from '@/lib/record
 import { accountBalance } from '@/db/repo/adjust';
 import { createCardPurchase } from '@/db/repo/card';
 import { CURRENCIES } from '@/lib/currencies';
-import { historyLabel } from '@/lib/bank-history';
-import { captureNote, matchAccount } from '@/lib/bank-sms';
+import { matchAccount } from '@/lib/bank-sms';
 import { isEmptyVoiceReading, spokenNote } from '@/lib/voice';
 import { VoicePanel } from '@/components/voice-panel';
 import { useVoiceRecorder, type VoiceProblem } from '@/state/voice';
@@ -214,6 +214,15 @@ export default function RecordScreen() {
     () => (fromCapture ? getCapture(db, fromCapture) : undefined),
     [fromCapture]
   );
+  const defaultAccountId = useSetting('defaultAccountId');
+  /**
+   * What the message becomes — the SAME draft "Add it" saves without opening
+   * this screen (`repo/capture-records.ts`), so the two cannot drift apart.
+   * Read once: the fields below are this screen's from here on.
+   */
+  const [draft] = useState(() =>
+    bankMessage ? draftForCapture(db, bankMessage, defaultAccountId) : undefined
+  );
   // Refunding a record, editing one that already is, or duplicating one:
   // "refund" is a property of the row, not of how the screen was opened.
   const isRefund = (!!refundOf && !!source) || !!source?.isRefund || !!existing?.isRefund;
@@ -233,8 +242,7 @@ export default function RecordScreen() {
      * gets spent later one purchase at a time — filed as an expense it is
      * counted twice and the cash account never fills.
      */
-    if (bankMessage?.isWithdrawal) return 'transfer';
-    if (bankMessage?.direction) return bankMessage.direction === 'in' ? 'income' : 'expense';
+    if (draft?.type) return draft.type;
     const from = source ?? existing;
     if (!from) return startAs === 'income' ? 'income' : 'expense';
     if (from.transferPairId) return 'transfer';
@@ -242,7 +250,6 @@ export default function RecordScreen() {
     return from.amountMinor < 0 ? 'expense' : 'income';
   });
 
-  const defaultAccountId = useSetting('defaultAccountId');
   const geminiModel = useSetting('geminiModel');
   // A key, Use AI, and Receipts — all three, or no reading button, and the
   // photograph shortcut only photographs (`state/ai.ts` decides).
@@ -258,7 +265,7 @@ export default function RecordScreen() {
     // The card the bank message named, when it named one this ledger has. The
     // currency follows the account, so getting this right is what stops a
     // foreign-card purchase being entered in the home currency.
-    if (bankMessage?.matchedAccountId) return bankMessage.matchedAccountId;
+    if (draft?.accountId) return draft.accountId;
     // THE ENDS SWAP. A reversal sends the money back, so it leaves the account
     // the original arrived in. Inheriting `source.accountId` the way a copy
     // does would repeat the transfer rather than undo it — and the two look
@@ -286,10 +293,7 @@ export default function RecordScreen() {
     // Cash out of a machine lands in cash. Guessed rather than asked for: it is
     // right nearly always, it is one tap to change, and the alternative is a
     // transfer pointing at whichever account happens to be second.
-    if (bankMessage?.isWithdrawal) {
-      const cash = accounts.find((a) => a.type === 'cash' && a.id !== bankMessage.matchedAccountId);
-      if (cash) return cash.id;
-    }
+    if (draft?.toAccountId) return draft.toAccountId;
     // The other half of the swap above.
     if (reversalSource) return reversalSource.accountId;
     const from = existing ?? source;
@@ -323,7 +327,7 @@ export default function RecordScreen() {
       source?.categoryId ??
       // Matched when the message was read, so opening this row is a
       // confirmation rather than a second round of picking.
-      bankMessage?.matchedCategoryId ??
+      draft?.categoryId ??
       null
   );
   // A bank message opens the note with the bank's own words, and with blank
@@ -333,21 +337,8 @@ export default function RecordScreen() {
     if (rule?.note != null) return rule.note;
     if (existing?.note != null) return existing.note;
     if (source?.note != null) return source.note;
-    if (!bankMessage) return '';
-    /**
-     * Earlier records the model said were the same counterparty, named the way
-     * the person names them NOW — the linked record's first line, which is
-     * what people rename ("Mum"), or its category. This is what explains a
-     * category the message alone could not have given.
-     */
-    const linked = bankMessage.similarTransactionId
-      ? similarSource(db, bankMessage.similarTransactionId)
-      : undefined;
-    const like =
-      linked && bankMessage.similarCount
-        ? { count: bankMessage.similarCount, label: historyLabel(linked.note, linked.category) }
-        : null;
-    return noteWithReading('', captureNote(bankMessage, like), {
+    if (!draft) return '';
+    return noteWithReading('', draft.note, {
       leaveRoom: density !== 'tight',
     });
   });
@@ -365,7 +356,7 @@ export default function RecordScreen() {
      * already in hand — where "13/08/2026" is a valid date under two
      * conventions and picking the wrong one is unspottable afterwards.
      */
-    if (bankMessage) return bankMessage.postedAt;
+    if (draft) return draft.occurredAt;
     return existing?.occurredAt ?? new Date();
   });
   /**
@@ -448,10 +439,10 @@ export default function RecordScreen() {
 
   const [calc, setCalc] = useState(() => {
     if (rule) return calcFromMinor(rule.amountMinor, rule.currency);
-    if (bankMessage?.amountMinor !== null && bankMessage?.amountMinor !== undefined) {
+    if (draft && draft.amountMinor !== null) {
       // In the currency the MESSAGE named. Scaling by the account's decimals
       // instead turns "USD 50.00" into 5000 minor units read as EGP.
-      return calcFromMinor(bankMessage.amountMinor, bankMessage.currency ?? currency);
+      return calcFromMinor(draft.amountMinor, draft.currency || currency);
     }
     const from = existing ?? source;
     return from ? calcFromMinor(from.amountMinor, from.currency) : initialCalc();
@@ -494,9 +485,7 @@ export default function RecordScreen() {
     // A bank message naming a currency the card is not held in IS a purchase
     // made abroad, arriving from the other direction. Seeding this is what
     // stops "USD 50.00" being entered as fifty pounds.
-    bankMessage?.currency && account && bankMessage.currency !== account.currency
-      ? bankMessage.currency
-      : null
+    draft?.abroad ?? null
   );
   // Deliberately NOT part of `Sheet`: that union is the one-handed flow's walk,
   // and the flow key would then insist on this optional step.

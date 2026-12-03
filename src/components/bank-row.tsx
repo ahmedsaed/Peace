@@ -134,17 +134,23 @@ export function BankActions({
   capture,
   currency,
   onClose,
+  quickAdd,
   onAdd,
   onDismiss,
 }: {
   capture: BankCapture | null;
   currency: string;
+  /**
+   * Whether "Add it" can write this message without asking anything — decided
+   * by the same rule that does the writing (`needsAPerson`), so the label can
+   * never promise a save that then opens a screen instead.
+   */
+  quickAdd: boolean;
   onClose: () => void;
   onAdd: (capture: BankCapture) => void;
   onDismiss: (capture: BankCapture) => void;
 }) {
   const money = useMoney();
-  const usable = capture !== null && capture.amountMinor !== null && capture.direction !== null;
 
   return (
     <Modal visible={capture !== null} transparent animationType="slide" onRequestClose={onClose}>
@@ -180,10 +186,10 @@ export function BankActions({
               ) : null}
             </View>
 
-            {/* Only offered when there is something to write. "Add it" on a
-                message with no amount would create a zero record, which is
-                worse than making the user open it and type. */}
-            {usable ? (
+            {/* Only offered when there is nothing left to decide. A message with
+                no amount, a foreign currency, or cash with nowhere to land
+                opens the record screen on the same draft instead. */}
+            {quickAdd ? (
               <Action
                 icon="records"
                 label="Add it"
