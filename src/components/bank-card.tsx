@@ -254,6 +254,26 @@ export function BankMessagesCard() {
             />
           </View>
 
+          {/* Read by "Add it" on Records and by the record screen opened from a
+              message (`bankAutoRate`). */}
+          <View className="mt-4 flex-row items-center gap-3 border-t border-line pt-4">
+            <View className="flex-1">
+              <Text className="text-sm text-ink">Fetch exchange rates</Text>
+              <Text className="text-xs leading-4 text-muted">
+                When a message is in another currency, fills in today&apos;s central-bank rate from
+                Frankfurter as you add or open it, instead of waiting for you to ask. Your bank may
+                have charged a slightly different rate.
+              </Text>
+            </View>
+            <Switch
+              value={settings.bankAutoRate}
+              onValueChange={(next) => update('bankAutoRate', next)}
+              testID="bank-auto-rate"
+              accessibilityLabel="Fetch exchange rates"
+              {...switchColors}
+            />
+          </View>
+
           <View className="mt-4">
             <PromptEditor
               label="Your rules"

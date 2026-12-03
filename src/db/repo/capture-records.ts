@@ -10,11 +10,13 @@
 import { type BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 
 import { historyLabel } from '../../lib/bank-history';
-import { captureDraft, needsAPerson, type CaptureDraft } from '../../lib/capture-draft';
+import { captureDraft, needsAPerson, rateNeeded, type CaptureDraft } from '../../lib/capture-draft';
+import { fetchRate } from '../../lib/fx';
 import * as schema from '../schema';
 import type { BankCapture } from '../schema';
 import { listAccountsWithBalance } from './accounts';
-import { markSaved, similarSource } from './bank-captures';
+import { createCardPurchase } from './card';
+import { getCapture, markSaved, similarSource } from './bank-captures';
 import { createRecord, createTransfer } from './transactions';
 
 type Db = BaseSQLiteDatabase<'sync', unknown, typeof schema>;
@@ -47,15 +49,24 @@ export function draftForCapture(
   });
 }
 
-/** Can "Add it" write this message without asking anything? */
+/**
+ * Can "Add it" write this message without opening it?
+ *
+ * With `autoRate`, a draft whose ONLY gap is one exchange rate counts as yes:
+ * the rate is fetched as it is added, and a failed fetch opens the record
+ * screen instead — the same place it would have gone without the setting.
+ */
 export function canAddDirectly(
   db: Db,
   capture: BankCapture,
   defaultAccountId: string | null,
-  homeCurrency: string
+  homeCurrency: string,
+  autoRate = false
 ): boolean {
   const draft = draftForCapture(db, capture, defaultAccountId);
-  return needsAPerson(draft, listAccountsWithBalance(db), homeCurrency) === null;
+  const accounts = listAccountsWithBalance(db);
+  if (needsAPerson(draft, accounts, homeCurrency) === null) return true;
+  return autoRate && rateNeeded(draft, accounts, homeCurrency) !== null;
 }
 
 /**
@@ -67,44 +78,97 @@ export function canAddDirectly(
 export function addFromCapture(
   db: Db,
   capture: BankCapture,
-  { defaultAccountId, homeCurrency }: { defaultAccountId: string | null; homeCurrency: string }
+  {
+    defaultAccountId,
+    homeCurrency,
+    rate = null,
+  }: {
+    defaultAccountId: string | null;
+    homeCurrency: string;
+    /** The rate `rateNeeded` asked for, when the draft needs one. */
+    rate?: number | null;
+  }
 ): string | null {
   const draft = draftForCapture(db, capture, defaultAccountId);
-  if (needsAPerson(draft, listAccountsWithBalance(db), homeCurrency) !== null) return null;
+  const accounts = listAccountsWithBalance(db);
+  if (needsAPerson(draft, accounts, homeCurrency, rate) !== null) return null;
+  const need = rateNeeded(draft, accounts, homeCurrency);
 
   // Checked by needsAPerson; restated for the type system.
   const accountId = draft.accountId!;
   const amountMinor = draft.amountMinor!;
   const note = draft.note.trim() || null;
 
-  // Same writers, same arguments as the record screen's Save for a new record
-  // in the home currency — the only kind `needsAPerson` lets through.
+  // Same writers, same arguments as the record screen's Save.
   const savedId =
-    draft.type === 'transfer'
-      ? createTransfer(db, {
-          fromAccountId: accountId,
-          toAccountId: draft.toAccountId!,
-          amountMinor,
-          currency: draft.currency,
-          fxRate: 1,
-          homeCurrency,
-          note,
-          occurredAt: draft.occurredAt,
-        }).out.id
-      : createRecord(db, {
-          type: draft.type as 'expense' | 'income',
+    need?.kind === 'abroad'
+      ? // The settled charge AND the card's commission, as Save writes them.
+        createCardPurchase(db, {
           accountId,
           categoryId: draft.categoryId,
           amountMinor,
-          currency: draft.currency,
-          fxRate: 1,
+          originalCurrency: need.from,
+          fxRate: rate!,
           homeCurrency,
           note,
           occurredAt: draft.occurredAt,
-        }).id;
+        }).purchase.id
+      : draft.type === 'transfer'
+        ? createTransfer(db, {
+            fromAccountId: accountId,
+            toAccountId: draft.toAccountId!,
+            amountMinor,
+            currency: draft.currency,
+            fxRate: 1,
+            homeCurrency,
+            note,
+            occurredAt: draft.occurredAt,
+          }).out.id
+        : createRecord(db, {
+            type: draft.type as 'expense' | 'income',
+            accountId,
+            categoryId: draft.categoryId,
+            amountMinor,
+            currency: draft.currency,
+            fxRate: need?.kind === 'home' ? rate! : 1,
+            homeCurrency,
+            note,
+            occurredAt: draft.occurredAt,
+          }).id;
 
   // After the write, never before: marking first and then failing to save
   // loses the message.
   markSaved(db, capture.id, savedId);
   return savedId;
+}
+
+/**
+ * "Add it" with Settings › AI › Bank messages › *Fetch exchange rates* on.
+ *
+ * Fetches the one rate the draft lacks, then writes it exactly as
+ * `addFromCapture` would. NEVER LOAD-BEARING: a failed fetch writes nothing and
+ * returns null, so the caller opens the record screen — where the rate field
+ * says why and stays typeable — exactly as it would without the setting.
+ */
+export async function addFromCaptureFetchingRate(
+  db: Db,
+  capture: BankCapture,
+  options: { defaultAccountId: string | null; homeCurrency: string },
+  fetchImpl: typeof fetchRate = fetchRate
+): Promise<string | null> {
+  const draft = draftForCapture(db, capture, options.defaultAccountId);
+  const need = rateNeeded(draft, listAccountsWithBalance(db), options.homeCurrency);
+  if (!need) return addFromCapture(db, capture, options);
+  let rate: number;
+  try {
+    rate = (await fetchImpl(need.from, need.to)).rate;
+  } catch {
+    // fetchRate has already warned with the real error.
+    return null;
+  }
+  // Read again: the message may have been saved or dismissed while the
+  // request was out, and adding it twice is the one thing this must not do.
+  const fresh = getCapture(db, capture.id);
+  if (!fresh || fresh.status !== 'parsed') return null;
+  return addFromCapture(db, fresh, { ...options, rate });
 }
