@@ -16,7 +16,7 @@
  */
 
 import { captureNote } from './bank-sms';
-import { hasCardProfile, type AccountKind } from './liability';
+import { type AccountKind } from './liability';
 
 /** The fields of a capture the draft reads. */
 export type DraftCapture = {
@@ -110,9 +110,10 @@ export function captureDraft(
 /**
  * The one exchange rate a draft is missing, when a rate is ALL it is missing.
  *
- * - `abroad`: a purchase in another currency on a card held in the home
- *   currency — the rate into the card's currency, which also prices the card's
- *   commission (`createCardPurchase`).
+ * - `abroad`: a purchase in another currency on an account held in the home
+ *   currency — the rate into the account's currency, what the bank settles in.
+ *   Card or debit card on a bank account alike (`createCardPurchase`); only an
+ *   account with a commission profile gets a fee row.
  * - `home`: a record on an account held in another currency — the rate into
  *   the home currency, for reporting.
  *
@@ -132,7 +133,7 @@ export function rateNeeded(
   const home = homeCurrency.toUpperCase();
   const accountHome = account.currency.toUpperCase() === home;
   if (draft.abroad) {
-    return draft.type === 'expense' && accountHome && hasCardProfile(account.type)
+    return draft.type === 'expense' && accountHome
       ? { kind: 'abroad', from: draft.abroad, to: account.currency }
       : null;
   }

@@ -181,6 +181,23 @@ describe('fetching the rate as it is added', () => {
     expect(getCapture(db, capture.id)).toMatchObject({ status: 'saved', transactionId: id });
   });
 
+  // A debit card on a bank account: settled in pounds, no commission row.
+  it('writes a purchase abroad from a bank account as one settled charge', async () => {
+    const db = withCard();
+    const capture = parsed(db, { currency: 'USD', matchedAccountId: 'bank', amountMinor: 1_250 });
+
+    const id = await addFromCaptureFetchingRate(db, capture, OPTIONS, rateOf(50));
+
+    expect(allRows(db)).toHaveLength(1);
+    expect(getRecord(db, id!)).toMatchObject({
+      accountId: 'bank',
+      amountMinor: -62_500,
+      currency: 'EGP',
+      originalAmountMinor: 1_250,
+      originalCurrency: 'USD',
+    });
+  });
+
   it('writes a record on a foreign account with the rate into the home currency', async () => {
     const db = withCard();
     const capture = parsed(db, { currency: 'USD', matchedAccountId: 'usd', amountMinor: 5_000 });

@@ -177,10 +177,12 @@ describe('the one rate a draft can be missing', () => {
   });
 
   // Only a card charges in its own currency and a commission on top.
-  it('leaves a foreign purchase on a non-card account to a person', () => {
+  // A debit card on a bank account is charged in pounds at the bank's rate
+  // too — it just has no commission profile, so no fee row is written.
+  it('asks for the rate on a purchase abroad from a bank account too', () => {
     expect(
       rateNeeded(draft({ matchedAccountId: 'bank', currency: 'USD' }), ACCOUNTS, 'EGP')
-    ).toBeNull();
+    ).toEqual({ kind: 'abroad', from: 'USD', to: 'EGP' });
   });
 
   // Two rates at once is a screen, not a lookup.

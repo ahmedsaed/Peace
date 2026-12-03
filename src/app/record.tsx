@@ -633,7 +633,7 @@ export default function RecordScreen() {
     if (!draft || !bankAutoRate) return;
     // A tick later, not inside the effect: the fetchers set state at once.
     const start = setTimeout(() => {
-      if (abroad && canGoAbroad && abroadRateText.trim() === '') void fetchAbroadRate();
+      if (abroad && abroadRateText.trim() === '') void fetchAbroadRate();
       else if (!abroad && foreign && rateText.trim() === '') void fetchFor(currency);
     }, 0);
     return () => clearTimeout(start);
@@ -1761,6 +1761,12 @@ export default function RecordScreen() {
                     )}`
                   : ''}{' '}
                 — estimate, correct it when the statement lands
+              </Text>
+            ) : rateError ? (
+              // A failed fetch SAYS so — the field stays typeable, and a blank
+              // with no reason reads as the app having forgotten to try.
+              <Text className="mt-1 text-[11px] text-muted" testID="abroad-rate-error">
+                {rateError}
               </Text>
             ) : null}
           </View>
