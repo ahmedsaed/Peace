@@ -119,6 +119,8 @@ export type AccountInput = {
   interestRate?: number | null;
   icon?: string | null;
   color?: string | null;
+  /** Kept out of "Now" — an emergency fund. See the schema comment. */
+  setAside?: boolean;
 
   /**
    * Card profile. All optional and all per-account — there is deliberately no
@@ -162,6 +164,7 @@ export function createAccount(db: Db, input: AccountInput): Account {
       dueDay: input.dueDay ?? null,
       icon: input.icon ?? 'wallet',
       color: input.color ?? '#6B5B4A',
+      setAside: input.setAside ?? false,
       sortOrder: Number(highest?.max ?? -1) + 1,
     })
     .run();

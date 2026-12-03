@@ -142,6 +142,12 @@ export type CashFlowPoint = {
   expenseMinor: number;
   /** Signed: negative means the month cost more than it brought in. */
   netMinor: number;
+  /**
+   * What the month did to "Now" (`PeriodSummary.positionMinor`). The running
+   * line adds this, not `netMinor`, so it ends where the Records header does
+   * once an account is set aside.
+   */
+  positionMinor: number;
 };
 
 /**
@@ -172,6 +178,7 @@ export function cashFlow(
       incomeMinor: Math.abs(summary.incomeMinor),
       expenseMinor: Math.abs(summary.expenseMinor),
       netMinor: summary.balanceMinor,
+      positionMinor: summary.positionMinor,
     });
   }
 

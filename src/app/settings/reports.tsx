@@ -16,7 +16,7 @@ export default function ReportsSettings() {
       <Section>
         <Toggle
           label="Carry the balance forward"
-          hint="Show what each month started with, and your running total. Nothing is added to any budget — a limit stays a limit."
+          hint="Show what each month started with, and what is available to spend. Nothing is added to any budget — a limit stays a limit."
           value={settings.carryOver}
           onChange={(next) => update('carryOver', next)}
           testID="setting-carry-over"

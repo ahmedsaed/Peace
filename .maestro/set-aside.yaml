@@ -1,0 +1,122 @@
+appId: dev.merope.peace.oss
+---
+# Set aside: an emergency fund whose balance stays out of "Now".
+#
+# The switch lives on the ACCOUNT, and what it changes lives on OTHER screens —
+# the Records header, the record screen's pickers, the position sheet. So this
+# flow turns it in the account editor and asserts the consequence everywhere
+# else; a flow that only checked the switch had moved would prove nothing.
+- launchApp:
+    clearState: true
+    # Skip the welcome screens and keep the fixture currency (lib/first-run.ts).
+    arguments:
+      peace.onboarding: done
+      peace.currency: EGP
+
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 90000
+
+# --- an emergency fund with E£5,000 in it, kept out of Now ---
+- tapOn:
+    id: "tab-accounts"
+- tapOn:
+    id: "fab-account"
+- tapOn:
+    id: "account-name"
+- inputText: "Emergency fund"
+- hideKeyboard
+- tapOn:
+    id: "acct-type-savings"
+- tapOn:
+    id: "account-opening"
+- inputText: "5000"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "account-count-in-now"
+    direction: DOWN
+- tapOn:
+    id: "account-count-in-now"
+- tapOn:
+    id: "form-save"
+
+# The Accounts total is everything held, the fund included — and the header
+# says how much of it Now leaves out, so the two screens reconcile on the page.
+- assertVisible:
+    id: "accounts-total"
+    text: "E£5,000.00"
+- assertVisible:
+    id: "accounts-set-aside"
+- assertVisible:
+    id: "accounts-set-aside-total"
+    text: "E£5,000.00 of it set aside, not available"
+- takeScreenshot: 01-set-aside-accounts
+
+# THE ASSERTION THAT MATTERS: five thousand is held and none of it is in Now.
+- tapOn:
+    id: "tab-index"
+- assertVisible:
+    id: "summary-running"
+    text: "E£0.00"
+
+# --- not somewhere a purchase is logged... ---
+- tapOn:
+    id: "fab"
+- tapOn:
+    id: "pick-account"
+- assertVisible:
+    id: "sheet-account"
+- assertNotVisible: "Emergency fund"
+- tapOn:
+    id: "picker-close"
+
+# --- ...but where money is put away: a transfer offers it, under its heading ---
+- tapOn:
+    id: "type-transfer"
+- tapOn:
+    id: "pick-to-account"
+- assertVisible:
+    id: "sheet-to-account"
+- assertVisible: "Set aside"
+- tapOn: "Emergency fund"
+- tapOn:
+    id: "key-1"
+- tapOn:
+    id: "key-0"
+- tapOn:
+    id: "key-0"
+- tapOn:
+    id: "key-0"
+- tapOn:
+    id: "record-save"
+
+# Putting a thousand away LOWERS Now, though nothing was spent.
+- assertVisible:
+    id: "summary-running"
+    text: "-E£1,000.00"
+- assertVisible:
+    id: "summary-expense"
+    text: "E£0.00"
+- takeScreenshot: 02-set-aside-now
+
+# The sheet behind the figure says where it went, so the month still adds up.
+- tapOn:
+    id: "summary-explain"
+- assertVisible:
+    id: "position-set-aside"
+    text: "-E£1,000.00"
+- takeScreenshot: 03-set-aside-sheet
+- tapOn:
+    id: "position-close"
+
+# And the fund holds it: the total did not move, the set-aside part did.
+- tapOn:
+    id: "tab-accounts"
+- assertVisible:
+    id: "accounts-total"
+    text: "E£5,000.00"
+- assertVisible:
+    id: "accounts-set-aside-total"
+    text: "E£6,000.00 of it set aside, not available"

@@ -73,6 +73,15 @@ export const accounts = sqliteTable(
     color: text('color'),
     sortOrder: integer('sort_order').notNull().default(0),
     archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+    /**
+     * SET ASIDE: money put away on purpose — an emergency fund — that is not
+     * there to be spent. Its balance stays out of "Now"; its records still
+     * count as income and expense like any other (see `movesSpendable`).
+     *
+     * FALSE by default, and a missing value means false: every account people
+     * already have keeps counting, so nobody's "Now" moves until they say so.
+     */
+    setAside: integer('set_aside', { mode: 'boolean' }).notNull().default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull().default(now),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull().default(now),
   },

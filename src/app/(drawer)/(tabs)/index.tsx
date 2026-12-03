@@ -53,6 +53,8 @@ const EMPTY_SUMMARY: PeriodSummary = {
   incomeMinor: 0,
   adjustmentMinor: 0,
   balanceMinor: 0,
+  positionMinor: 0,
+  setAsideMinor: 0,
   unvaluedCount: 0,
 };
 
@@ -192,14 +194,16 @@ export default function RecordsScreen() {
     }
   }
 
-  // The position at the end of the month being viewed.
-  const running = carried.amountMinor + summary.balanceMinor;
+  // The position at the end of the month being viewed — what you can SPEND, so
+  // the month's part is `positionMinor`: money put aside leaves it, interest
+  // earned in a set-aside account does not join it.
+  const running = carried.amountMinor + summary.positionMinor;
   // WHAT THE THIRD CELL IS, in one place. The header and the sheet behind it
   // both need the label and the figure, and two copies of the same ternary is
   // two chances for a sheet to explain a number the cell above it is not
   // showing.
   const headline = carryOver
-    ? { label: 'Now', minor: running, testID: 'summary-running' }
+    ? { label: 'Available', minor: running, testID: 'summary-running' }
     : { label: 'Balance', minor: summary.balanceMinor, testID: 'summary-balance' };
   // One line, not two. The carry scan and the month query can each turn up
   // records they cannot value, and telling the user about them separately would
@@ -253,7 +257,7 @@ export default function RecordsScreen() {
       <MonthHeader period={period} onChange={setPeriod}>
         {/* The third cell carries EITHER the month's net or the running
             position, never both and never an extra row. "Balance" is
-            income minus expense for this month; "Now" is what you are actually
+            income minus expense for this month; "Available" is what you are actually
             holding, which is the more useful of the two once there is a
             position to hold — and it is the number the Accounts screen shows,
             so the two agree by construction.
@@ -516,6 +520,7 @@ export default function RecordsScreen() {
           incomeMinor={summary.incomeMinor}
           expenseMinor={summary.expenseMinor}
           adjustmentMinor={summary.adjustmentMinor}
+          setAsideMinor={carryOver ? summary.setAsideMinor : 0}
         />
       ) : null}
 

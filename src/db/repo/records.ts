@@ -3,7 +3,13 @@ import { alias, type BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 
 import { formatDayHeading, periodBounds, type Period } from '../../lib/period';
 import * as schema from '../schema';
-import { ledgerSide, movesPosition, onExpenseSide, onIncomeSide } from './predicates';
+import {
+  ledgerSide,
+  movesPosition,
+  movesSpendable,
+  onExpenseSide,
+  onIncomeSide,
+} from './predicates';
 import { accounts, attachments, categories, tags, transactionTags, transactions } from '../schema';
 
 type Db = BaseSQLiteDatabase<'sync', unknown, typeof schema>;
@@ -218,6 +224,20 @@ export type PeriodSummary = {
   adjustmentMinor: number;
   /** income + expense + adjustments: what the month did to your position. */
   balanceMinor: number;
+  /**
+   * What the month did to "NOW" — the money you can spend (`movesSpendable`).
+   *
+   * Equal to `balanceMinor` until an account is SET ASIDE. Then money moved
+   * into the fund lowers it without being an expense, and interest earned
+   * inside the fund is income that leaves it alone. Running totals add THIS,
+   * never `balanceMinor`, or "Now" would drift from the accounts it sums.
+   */
+  positionMinor: number;
+  /**
+   * `positionMinor - balanceMinor`: everything set-aside accounts account for
+   * this month, said as one line so the month still adds up on screen.
+   */
+  setAsideMinor: number;
 };
 
 /**
@@ -262,11 +282,28 @@ export function periodSummary(db: Db, period: Period, homeCurrency = 'EGP'): Per
   const expenseMinor = Number(row?.expense ?? 0);
   const incomeMinor = Number(row?.income ?? 0);
   const adjustmentMinor = Number(row?.adjustment ?? 0);
+  const balanceMinor = incomeMinor + expenseMinor + adjustmentMinor;
+
+  // Its own query: a transfer INTO a set-aside account moves "Now", and the
+  // query above drops every transfer leg before anything else is asked.
+  const spendable = db
+    .select({
+      total: sql<number>`coalesce(sum(case when upper(coalesce(${transactions.homeCurrency}, ${transactions.currency})) = ${home} then coalesce(${transactions.homeAmountMinor}, ${transactions.amountMinor}) else null end), 0)`,
+    })
+    .from(transactions)
+    .where(
+      and(gte(transactions.occurredAt, start), lt(transactions.occurredAt, end), movesSpendable())
+    )
+    .get();
+  const positionMinor = Number(spendable?.total ?? 0);
+
   return {
+    positionMinor,
+    setAsideMinor: positionMinor - balanceMinor,
     expenseMinor,
     incomeMinor,
     adjustmentMinor,
-    balanceMinor: incomeMinor + expenseMinor + adjustmentMinor,
+    balanceMinor,
     // Records whose value in TODAY's home currency is unknown — almost always
     // because the home currency was changed after they were entered. Excluded
     // from the totals and counted, rather than summed in as if their numbers

@@ -494,7 +494,7 @@ const getBalances: ReadTool = {
   declaration: {
     name: 'get_balances',
     description:
-      'Every account with its current balance in its own currency, plus totals per currency and the total held in the home currency. Archived accounts are included and marked — their money has not been spent.',
+      'Every account with its current balance in its own currency, plus totals per currency and the total held in the home currency. Archived accounts are included and marked — their money has not been spent. Set-aside accounts (an emergency fund) are marked too: their money is held but deliberately NOT available to spend, and available_to_spend leaves them out — use it for "how much can I spend".',
     parameters: { type: 'object', properties: {} },
   },
   run(_args, ctx) {
@@ -507,12 +507,18 @@ const getBalances: ReadTool = {
           type: a.type,
           balance: ctx.figures.cite(a.balanceMinor, a.currency),
           ...(a.archived ? { archived: true } : {}),
+          ...(a.setAside ? { set_aside: true } : {}),
           ...(a.type === 'card' && a.creditLimit
             ? { credit_limit: ctx.figures.cite(a.creditLimit, a.currency) }
             : {}),
         })),
         totals_by_currency: balanceByCurrency(ctx.db).map((t) => ctx.figures.cite(t.balanceMinor, t.currency)),
         total_held_in_home_currency: ctx.figures.cite(totalHeld(ctx.db, ctx.homeCurrency), ctx.homeCurrency),
+        // What the Records header calls "Available": everything but set-aside money.
+        available_to_spend: ctx.figures.cite(
+          totalHeld(ctx.db, ctx.homeCurrency, { spendableOnly: true }),
+          ctx.homeCurrency
+        ),
       },
     };
   },

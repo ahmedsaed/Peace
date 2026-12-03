@@ -127,6 +127,13 @@
       "when": 1796300825818,
       "tag": "0017_superb_monster_badoon",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "6",
+      "when": 1796325379687,
+      "tag": "0018_demonic_mad_thinker",
+      "breakpoints": true
     }
   ]
 }

@@ -144,6 +144,9 @@ describe('periodSummary', () => {
       // adjustment leaking into income or expense fails here.
       adjustmentMinor: 0,
       balanceMinor: 0,
+      // Nothing is set aside, so "Now" moves by exactly the month's balance.
+      positionMinor: 0,
+      setAsideMinor: 0,
       // These records are all in the home currency, so none are excluded.
       unvaluedCount: 0,
     });
@@ -176,6 +179,9 @@ describe('periodSummary', () => {
       // adjustment leaking into income or expense fails here.
       adjustmentMinor: 0,
       balanceMinor: 1_240_000,
+      // Nothing is set aside, so "Now" moves by exactly the month's balance.
+      positionMinor: 1_240_000,
+      setAsideMinor: 0,
       // These records are all in the home currency, so none are excluded.
       unvaluedCount: 0,
     });
@@ -204,6 +210,9 @@ describe('periodSummary', () => {
       // adjustment leaking into income or expense fails here.
       adjustmentMinor: 0,
       balanceMinor: -8000,
+      // Nothing is set aside, so "Now" moves by exactly the month's balance.
+      positionMinor: -8000,
+      setAsideMinor: 0,
       // These records are all in the home currency, so none are excluded.
       unvaluedCount: 0,
     });

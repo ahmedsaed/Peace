@@ -47,10 +47,11 @@ export function PositionSheet({
   incomeMinor,
   expenseMinor,
   adjustmentMinor,
+  setAsideMinor,
 }: {
   visible: boolean;
   onClose: () => void;
-  /** "Now" or "Balance" — whichever the cell is currently showing. */
+  /** "Available" or "Balance" — whichever the cell is currently showing. */
   label: string;
   period: Period;
   homeCurrency: string;
@@ -60,6 +61,8 @@ export function PositionSheet({
   incomeMinor: number;
   expenseMinor: number;
   adjustmentMinor: number;
+  /** `PeriodSummary.setAsideMinor` when the cell is "Available"; zero for "Balance". */
+  setAsideMinor: number;
 }) {
   const periodLabel = usePeriodLabel();
   const money = useMoney();
@@ -69,12 +72,18 @@ export function PositionSheet({
   // An archived account that is empty is finished business and only lengthens
   // the table. An ACTIVE one at zero stays: "Cash — E£0.00" is an answer, and a
   // list whose rows appear and disappear with the data is one you cannot scan.
-  const rows = accounts.filter(
+  //
+  // SET-ASIDE ACCOUNTS LEAVE THE TABLE when the cell is "Available": the columns add
+  // up to it, and their money is deliberately not in it. The Accounts screen
+  // lists them, with how much of the total they hold.
+  // "Balance" is the month's income less expense, which DOES include them.
+  const visibleRows = accounts.filter(
     (account) =>
       !account.archived ||
       account.amountMinor !== 0 ||
       account.unvaluedBefore + account.unvaluedMonth > 0
   );
+  const rows = running ? visibleRows.filter((account) => !account.setAside) : visibleRows;
 
   // The count the records header prints, arrived at the same way — the header
   // adds the carry scan's and the month's, and so does this. Two numbers for
@@ -127,7 +136,7 @@ export function PositionSheet({
                   ? `Where you stood at the end of ${periodLabel(period)}`
                   : period > currentPeriod()
                     ? `Where you would stand by the end of ${periodLabel(period)}`
-                    : 'What you are holding right now'}
+                    : 'What you can spend right now'}
             </Text>
           </View>
           <Pressable onPress={onClose} hitSlop={16} testID="position-close">
@@ -265,15 +274,27 @@ export function PositionSheet({
                 testID="position-adjustment"
               />
             ) : null}
+            {/* Only when something set aside moved: money put away (or taken
+                back), and anything earned or spent inside those accounts,
+                which is income and expense above but not money you can spend. */}
+            {setAsideMinor !== 0 ? (
+              <Line
+                label="Set aside"
+                minor={setAsideMinor}
+                money={money}
+                home={homeCurrency}
+                testID="position-set-aside"
+              />
+            ) : null}
             <View className="mx-4 mt-1 flex-row items-center gap-3 border-t border-line pt-2.5">
               <Text className="flex-1 text-sm font-semibold text-ink">
                 {periodLabel(period)}
               </Text>
               <Figure
-                minor={incomeMinor + expenseMinor + adjustmentMinor}
+                minor={incomeMinor + expenseMinor + adjustmentMinor + setAsideMinor}
                 bold
                 tone={
-                  incomeMinor + expenseMinor + adjustmentMinor < 0
+                  incomeMinor + expenseMinor + adjustmentMinor + setAsideMinor < 0
                     ? 'text-expense'
                     : 'text-income'
                 }

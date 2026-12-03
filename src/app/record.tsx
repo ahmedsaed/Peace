@@ -278,7 +278,11 @@ export default function RecordScreen() {
       // opened with no account selected because of a stale id would be a
       // confusing way to discover that. Fall back to the first account.
       const preferred = accounts.find((a) => a.id === defaultAccountId);
-      return preferred?.id ?? accounts[0]?.id ?? '';
+      // Never a set-aside account by default — an emergency fund is not where
+      // a new purchase lands — unless it is the only account there is.
+      return (
+        preferred?.id ?? accounts.find((a) => !a.setAside)?.id ?? accounts[0]?.id ?? ''
+      );
     }
     if (existing.transferPairId && existing.amountMinor > 0) {
       return existing.counterAccountId ?? existing.accountId;
@@ -1233,14 +1237,42 @@ export default function RecordScreen() {
   // The balance, not the currency code — the currency is already visible in the
   // formatted amount, and "which account still has money in it" is the actual
   // question being asked at the moment of picking one.
-  const accountOptions: PickerOption[] = accounts.map((a) => ({
+  const optionFor = (a: (typeof accounts)[number], heading?: string): PickerOption => ({
     id: a.id,
     label: a.name,
     icon: a.icon,
     color: a.color,
     detail: money(a.balanceMinor, a.currency),
     detailTone: a.balanceMinor < 0 ? ('negative' as const) : ('neutral' as const),
-  }));
+    heading,
+  });
+  /**
+   * SET-ASIDE ACCOUNTS ONLY WHERE MONEY MOVES IN OR OUT OF THEM.
+   *
+   * An emergency fund is not where a purchase is logged, so income and expense
+   * never offer it. A transfer is how money gets put away (and taken back), so
+   * both transfer pickers list it last, under its own heading. The account a
+   * record is ALREADY on is always offered — editing a record on the fund, or
+   * a bank message that named it, must not show a picker missing its own
+   * selection.
+   */
+  const counted = accounts.filter((a) => !a.setAside);
+  const putAway = accounts.filter((a) => a.setAside);
+  const accountOptions: PickerOption[] =
+    type === 'transfer'
+      ? [
+          ...counted.map((a) => optionFor(a)),
+          ...putAway.map((a, i) => optionFor(a, i === 0 ? 'Set aside' : undefined)),
+        ]
+      : [
+          ...counted.map((a) => optionFor(a)),
+          ...putAway.filter((a) => a.id === accountId).map((a) => optionFor(a, 'Set aside')),
+        ];
+  const toAccountOptions: PickerOption[] = [...counted, ...putAway]
+    .filter((a) => a.id !== accountId)
+    .map((a, i, list) =>
+      optionFor(a, a.setAside && !list[i - 1]?.setAside ? 'Set aside' : undefined)
+    );
 
   const categoryOptions: PickerOption[] = categoryTree.flatMap((node) => [
     { id: node.id, label: node.name, icon: node.icon, color: node.color },
@@ -1911,7 +1943,7 @@ export default function RecordScreen() {
       <PickerSheet
         visible={sheet === 'toAccount'}
         title="To account"
-        options={accountOptions.filter((o) => o.id !== accountId)}
+        options={toAccountOptions}
         selectedId={toAccountId}
         onSelect={(pickedId) => {
           setToAccountId(pickedId);

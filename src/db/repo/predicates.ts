@@ -1,6 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 
-import { transactions } from '../schema';
+import { accounts, transactions } from '../schema';
 
 /**
  * What a row counts towards.
@@ -42,6 +42,40 @@ export function countsAsSpending(): SQL {
  */
 export function movesPosition(): SQL {
   return sql`${transactions.transferPairId} is null`;
+}
+
+/**
+ * Counts towards "NOW" — the money you can SPEND.
+ *
+ * `movesPosition` asked "what are you holding?"; once an account can be SET
+ * ASIDE (an emergency fund, put away on purpose) that stops being the same
+ * question. Its balance stays out of "Now", so a row counts here when:
+ *
+ *   - it is on an account that is NOT set aside, and
+ *   - it is not a transfer leg — UNLESS the other leg is on a set-aside
+ *     account. Moving money into the fund is money leaving what you can spend,
+ *     and taking it back is money returning; both move "Now" without being
+ *     income or expense. A transfer between two counted accounts still
+ *     cancels, and is left out for the reason `movesPosition` gives.
+ *
+ * What happens INSIDE a set-aside account — interest, or an emergency paid
+ * straight from it — is still income and expense (`countsAsSpending` knows
+ * nothing about accounts, on purpose). It just never touches "Now", which is
+ * right: the money you can spend did not change.
+ *
+ * With nothing set aside this is exactly `movesPosition`, which is what keeps
+ * every ledger that never uses the switch where it was. `carry.test.ts` holds
+ * the identity: brought forward plus the month equals the counted accounts.
+ */
+export function movesSpendable(): SQL {
+  return sql`exists (select 1 from ${accounts} a
+      where a.id = ${transactions.accountId} and a.set_aside = 0)
+    and (${transactions.transferPairId} is null
+      or exists (select 1 from ${transactions} t2
+        inner join ${accounts} a2 on a2.id = t2.account_id
+        where t2.transfer_pair_id = ${transactions.transferPairId}
+          and t2.id <> ${transactions.id}
+          and a2.set_aside = 1))`;
 }
 
 /**

@@ -12,7 +12,7 @@ const base: WidgetInputs = {
   budgetSpentMinor: 69_000,
   monthSpentMinor: 69_000,
   monthEarnedMinor: 480_000,
-  headline: { label: 'Now', minor: 411_000 },
+  headline: { label: 'Available', minor: 411_000 },
   accounts: [
     { name: 'Cash', type: 'cash', currency: 'USD', balanceMinor: 12_000, color: '#6E8B3D' },
     { name: 'Visa', type: 'card', currency: 'USD', balanceMinor: -45_000, color: null },
@@ -46,12 +46,12 @@ describe('the Budget widget', () => {
 
 describe('the Balance widget', () => {
   // The same third cell the Records header shows, so the widget and the app
-  // cannot disagree about what "now" is.
+  // cannot disagree about what "available" is.
   it('leads with the running position, and the month under it', () => {
     expect(widgetSnapshot(base, plain).balance).toEqual({
       amount: '$4,110.00',
       tone: 'income',
-      beside: 'now',
+      beside: 'available',
       foot: 'Spent $690.00 · earned $4,800.00',
     });
   });

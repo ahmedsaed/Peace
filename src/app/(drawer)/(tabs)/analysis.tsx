@@ -507,7 +507,8 @@ function CashFlow({
   const peak = cashFlowPeak(points);
   const running = runningTotals(
     startingMinor,
-    points.map((p) => p.netMinor)
+    // "Now" month by month, so the line ends on the Records header's figure.
+    points.map((p) => p.positionMinor)
   );
   const runningEnd = running.length > 0 ? running[running.length - 1] : startingMinor;
   if (peak === 0) return null;

@@ -295,6 +295,145 @@ describe('brought forward + this month = what you hold', () => {
   });
 });
 
+/**
+ * SET ASIDE: an emergency fund's balance stays out of "Now", while what happens
+ * inside it is still income and expense. The identity becomes "brought forward
+ * plus the month equals the COUNTED accounts" — and the fixture has to reach
+ * every way money crosses that line, or the identity is only true of the cases
+ * nobody tested (see the archived-account test above).
+ */
+describe('set aside', () => {
+  function withFund() {
+    const db = seed({ opening: 500_000 });
+    createAccount(db, {
+      id: 'fund',
+      name: 'Emergency fund',
+      type: 'savings',
+      currency: 'EGP',
+      openingBalance: 100_000,
+      setAside: true,
+    });
+    // Put away before the month...
+    createTransfer(db, {
+      fromAccountId: 'bank',
+      toAccountId: 'fund',
+      amountMinor: 200_000,
+      occurredAt: on(2026, 7, 10),
+    });
+    // ...and during it, every way money meets the fund.
+    earn(db, 'salary', 900_000, on(2026, 8, 1));
+    createTransfer(db, {
+      fromAccountId: 'bank',
+      toAccountId: 'fund',
+      amountMinor: 50_000,
+      occurredAt: on(2026, 8, 2),
+    });
+    earn(db, 'interest', 3_000, on(2026, 8, 3), 'fund');
+    spend(db, 'emergency', 40_000, on(2026, 8, 4), 'fund');
+    createTransfer(db, {
+      fromAccountId: 'fund',
+      toAccountId: 'bank',
+      amountMinor: 10_000,
+      occurredAt: on(2026, 8, 5),
+    });
+    spend(db, 'groceries', 100_000, on(2026, 8, 6));
+    return db;
+  }
+
+  const counted = (db: TestDb) =>
+    listAccountsWithBalance(db, true)
+      .filter((a) => !a.setAside)
+      .reduce((sum, a) => sum + a.balanceMinor, 0);
+
+  it('keeps the fund out of Now, and Now still reconciles with the counted accounts', () => {
+    const db = withFund();
+    const bf = broughtForward(db, '2026-08');
+    const august = periodSummary(db, '2026-08');
+
+    // Bank's opening, less what was put away in July.
+    expect(bf.amountMinor).toBe(300_000);
+    // Salary, less what was put away, plus what came back, less groceries.
+    expect(august.positionMinor).toBe(760_000);
+    expect(bf.amountMinor + august.positionMinor).toBe(counted(db));
+    // Two routes to the same number: by predicate, and account by account.
+    expect(totalHeld(db, 'EGP', { spendableOnly: true })).toBe(counted(db));
+  });
+
+  it('still counts what happened inside the fund as income and expense', () => {
+    const august = periodSummary(withFund(), '2026-08');
+    // The interest is income, and the emergency was spending.
+    expect(august.incomeMinor).toBe(903_000);
+    expect(august.expenseMinor).toBe(-140_000);
+    // Moving money in and out is neither.
+    expect(august.balanceMinor).toBe(763_000);
+  });
+
+  it('says what the fund accounts for, so the month adds up on screen', () => {
+    const august = periodSummary(withFund(), '2026-08');
+    // -3,000 interest kept in the fund, +40,000 spent from it, -40,000 net
+    // moved into it.
+    expect(august.setAsideMinor).toBe(-3_000);
+    expect(august.balanceMinor + august.setAsideMinor).toBe(august.positionMinor);
+  });
+
+  it('leaves the Accounts total as everything held, fund included', () => {
+    const db = withFund();
+    const fund = listAccountsWithBalance(db).find((a) => a.id === 'fund')!;
+    // 100,000 opening + 200,000 + 50,000 + 3,000 - 40,000 - 10,000.
+    expect(fund.balanceMinor).toBe(303_000);
+    expect(balanceByCurrency(db)[0].balanceMinor).toBe(counted(db) + 303_000);
+    expect(totalHeld(db)).toBe(counted(db) + 303_000);
+  });
+
+  it('moves Now by exactly the fund when the switch is turned', () => {
+    const db = withFund();
+    const now = () =>
+      broughtForward(db, '2026-08').amountMinor + periodSummary(db, '2026-08').positionMinor;
+    const setAside = now();
+
+    updateAccount(db, 'fund', { setAside: false });
+
+    expect(now()).toBe(setAside + 303_000);
+    // Counted again, the fund is ordinary money: Now is the whole total.
+    expect(now()).toBe(balanceByCurrency(db)[0].balanceMinor);
+  });
+
+  it('keeps an archived fund out of Now too', () => {
+    const db = withFund();
+    const before =
+      broughtForward(db, '2026-08').amountMinor + periodSummary(db, '2026-08').positionMinor;
+    updateAccount(db, 'fund', { archived: true });
+    expect(
+      broughtForward(db, '2026-08').amountMinor + periodSummary(db, '2026-08').positionMinor
+    ).toBe(before);
+  });
+
+  it('breaks the month down to the same figures, counted accounts only', () => {
+    const db = withFund();
+    const rows = positionByAccount(db, '2026-08').filter((a) => !a.setAside);
+    expect(rows.reduce((sum, a) => sum + a.beforeMinor, 0)).toBe(
+      broughtForward(db, '2026-08').amountMinor
+    );
+    expect(rows.reduce((sum, a) => sum + a.monthMinor, 0)).toBe(
+      periodSummary(db, '2026-08').positionMinor
+    );
+    expect(positionByAccount(db, '2026-08').find((a) => a.id === 'fund')?.setAside).toBe(true);
+  });
+
+  it('moves nothing for a transfer between two counted accounts', () => {
+    const db = withFund();
+    createAccount(db, { id: 'cash', name: 'Cash', currency: 'EGP' });
+    const before = periodSummary(db, '2026-08').positionMinor;
+    createTransfer(db, {
+      fromAccountId: 'bank',
+      toAccountId: 'cash',
+      amountMinor: 70_000,
+      occurredAt: on(2026, 8, 7),
+    });
+    expect(periodSummary(db, '2026-08').positionMinor).toBe(before);
+  });
+});
+
 describe('runningTotals', () => {
   it('is a prefix sum starting from what was brought forward', () => {
     expect(runningTotals(1_000, [500, -200, 300])).toEqual([1_500, 1_300, 1_600]);

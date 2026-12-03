@@ -226,7 +226,7 @@ internal object WidgetRenderer {
   }
 
   /**
-   * One row: "OCTOBER · NOW" over the figure, the buttons beside it. A notice
+   * One row: "OCTOBER · AVAILABLE" over the figure, the buttons beside it. A notice
    * has no room for a sentence here, so it is the short form of the same one.
    */
   private fun balanceCompact(context: Context, s: Snapshot?, now: Long, night: Boolean): RemoteViews {
