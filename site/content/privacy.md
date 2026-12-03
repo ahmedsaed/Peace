@@ -78,11 +78,13 @@ Peace uses Google Sign-In only to obtain permission for that one folder
 details anywhere. Disconnecting stops backups and leaves existing backups in place; you can delete
 them from Google Drive's settings (*Manage apps*).
 
-### Exchange rates (optional, on request)
+### Exchange rates (optional)
 
 When you record an amount in another currency and ask Peace to fill in the rate, it requests that
 one rate from [Frankfurter](https://frankfurter.dev), a free service publishing central-bank rates.
-The request contains the two currency codes and nothing else.
+If you turn on *Fetch exchange rates* for bank messages (off unless you do), Peace makes the same
+request by itself when you add or open a bank message in another currency. The request contains
+the two currency codes and nothing else.
 
 ### Update check (GitHub version only)
 

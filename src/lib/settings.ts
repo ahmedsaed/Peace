@@ -107,6 +107,17 @@ export const SETTING_DEFAULTS = {
    * Off: nothing is retrieved and the prompt is what it always was.
    */
   bankLearnFromHistory: true as boolean,
+  /**
+   * Fetch the exchange rate a bank message needs — on "Add it", and when the
+   * record screen opens on one — instead of waiting for the rate button.
+   *
+   * OFF by default, and a missing row means off: a central-bank rate is not
+   * the rate the bank charged, so filling it in unasked is a guess presented
+   * as a figure. Somebody who prefers the guess to typing opts in. Either way
+   * the fetch is never load-bearing (`lib/fx.ts`): a failure leaves the field
+   * manual and says why.
+   */
+  bankAutoRate: false as boolean,
   /** What a spoken record could not know: "the card" is CIB Visa, and so on. */
   voiceGuidance: '' as string,
 

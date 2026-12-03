@@ -34,8 +34,12 @@ import {
 import { PositionSheet } from '@/components/position-sheet';
 import { recordSections } from '@/lib/record-sections';
 import { linkById, reversedBy } from '@/db/repo/reversal';
-import { dismissCapture } from '@/db/repo/bank-captures';
-import { addFromCapture, canAddDirectly } from '@/db/repo/capture-records';
+import { dismissCapture, getCapture } from '@/db/repo/bank-captures';
+import {
+  addFromCapture,
+  addFromCaptureFetchingRate,
+  canAddDirectly,
+} from '@/db/repo/capture-records';
 import type { BankCapture } from '@/db/schema';
 import { deleteRecord, restoreRecords } from '@/db/repo/transactions';
 import { usePeriodState } from '@/state/period';
@@ -76,6 +80,7 @@ export default function RecordsScreen() {
   const router = useRouter();
   const [period, setPeriod] = usePeriodState();
   const homeCurrency = useSetting('homeCurrency');
+  const bankAutoRate = useSetting('bankAutoRate');
   const carryOver = useSetting('carryOver');
   const showTotal = useSetting('showTotal');
   const [rows, setRows] = useState<Row[]>([]);
@@ -400,7 +405,7 @@ export default function RecordsScreen() {
         onClose={() => setActingCapture(null)}
         quickAdd={
           actingCapture !== null &&
-          canAddDirectly(db, actingCapture, defaultAccountId, homeCurrency)
+          canAddDirectly(db, actingCapture, defaultAccountId, homeCurrency, bankAutoRate)
         }
         onAdd={(capture) => {
           /**
@@ -409,16 +414,35 @@ export default function RecordsScreen() {
            * needs a person — no amount, a rate, nowhere for the cash to go —
            * nothing is written and the record screen opens on that draft.
            */
-          // Stays false if the write throws: handleDue has said why, and
-          // opening the record screen on top of that alert would bury it.
-          let needsAPerson = false;
-          handleDue(() => {
-            needsAPerson = addFromCapture(db, capture, { defaultAccountId, homeCurrency }) === null;
-          });
           setActingCapture(null);
-          if (needsAPerson) {
-            router.push({ pathname: '/record', params: { fromCapture: capture.id } });
+          const options = { defaultAccountId, homeCurrency };
+          // Still waiting to be written? Then a person finishes it, on the
+          // record screen, from the same draft. Not after a THROW: handleDue
+          // has said why, and opening a screen over that alert would bury it.
+          const openIfUnwritten = () => {
+            if (getCapture(db, capture.id)?.status === 'parsed') {
+              router.push({ pathname: '/record', params: { fromCapture: capture.id } });
+            }
+          };
+          if (bankAutoRate) {
+            // The rate is fetched first; a failed fetch opens the record screen,
+            // whose rate field says why — never load-bearing.
+            void addFromCaptureFetchingRate(db, capture, options).then(
+              (saved) => {
+                refresh();
+                if (saved === null) openIfUnwritten();
+              },
+              (error) => handleDue(() => {
+                throw error;
+              })
+            );
+            return;
           }
+          let unwritten = false;
+          handleDue(() => {
+            unwritten = addFromCapture(db, capture, options) === null;
+          });
+          if (unwritten) openIfUnwritten();
         }}
         onDismiss={(capture) => {
           handleDue(() => dismissCapture(db, capture.id));

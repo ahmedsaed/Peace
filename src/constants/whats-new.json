@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.40.0",
+    "notes": [
+      "Bank messages in another currency can now fetch today's exchange rate by themselves, both when you add one from the list and when you open it. Turn it on under Settings › AI › Bank messages › Fetch exchange rates."
+    ]
+  },
+  {
     "version": "1.39.0",
     "notes": [
       "Bank messages now learn from how you filed the same shop or person before, even when the bank only shows a masked name or a phone number.",

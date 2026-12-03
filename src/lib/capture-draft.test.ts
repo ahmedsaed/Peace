@@ -1,4 +1,10 @@
-import { captureDraft, needsAPerson, type DraftAccount, type DraftCapture } from './capture-draft';
+import {
+  captureDraft,
+  needsAPerson,
+  rateNeeded,
+  type DraftAccount,
+  type DraftCapture,
+} from './capture-draft';
 
 const ACCOUNTS: DraftAccount[] = [
   { id: 'bank', type: 'bank', currency: 'EGP' },
@@ -145,5 +151,61 @@ describe('what "Add it" may write without asking', () => {
 
   it('asks when there is no account at all', () => {
     expect(check({}, [])).toBe('no account');
+  });
+});
+
+describe('the one rate a draft can be missing', () => {
+  const draft = (over: Partial<DraftCapture> = {}) =>
+    captureDraft(message(over), { accounts: ACCOUNTS, defaultAccountId: 'bank', like: null });
+
+  it('asks for the rate into the card for a purchase abroad', () => {
+    expect(rateNeeded(draft({ currency: 'USD' }), ACCOUNTS, 'EGP')).toEqual({
+      kind: 'abroad',
+      from: 'USD',
+      to: 'EGP',
+    });
+  });
+
+  it('asks for the rate into the home currency on a foreign account', () => {
+    expect(
+      rateNeeded(draft({ matchedAccountId: 'usd', currency: 'USD' }), ACCOUNTS, 'EGP')
+    ).toEqual({ kind: 'home', from: 'USD', to: 'EGP' });
+  });
+
+  it('needs none in the home currency', () => {
+    expect(rateNeeded(draft(), ACCOUNTS, 'EGP')).toBeNull();
+  });
+
+  // Only a card charges in its own currency and a commission on top.
+  // A debit card on a bank account is charged in pounds at the bank's rate
+  // too — it just has no commission profile, so no fee row is written.
+  it('asks for the rate on a purchase abroad from a bank account too', () => {
+    expect(
+      rateNeeded(draft({ matchedAccountId: 'bank', currency: 'USD' }), ACCOUNTS, 'EGP')
+    ).toEqual({ kind: 'abroad', from: 'USD', to: 'EGP' });
+  });
+
+  // Two rates at once is a screen, not a lookup.
+  it('leaves a EUR purchase on a USD account to a person', () => {
+    const d = draft({ matchedAccountId: 'usd', currency: 'EUR' });
+    expect(rateNeeded(d, ACCOUNTS, 'EGP')).toBeNull();
+    expect(needsAPerson(d, ACCOUNTS, 'EGP', 50)).not.toBeNull();
+  });
+
+  it('is satisfied by a fetched rate, and only a sensible one', () => {
+    const d = draft({ currency: 'USD' });
+    expect(needsAPerson(d, ACCOUNTS, 'EGP', 48.5)).toBeNull();
+    expect(needsAPerson(d, ACCOUNTS, 'EGP', 0)).not.toBeNull();
+    expect(needsAPerson(d, ACCOUNTS, 'EGP', Number.NaN)).not.toBeNull();
+  });
+
+  it('does not let a rate excuse a missing cash account', () => {
+    const noCash = ACCOUNTS.filter((a) => a.type !== 'cash');
+    const d = captureDraft(message({ isWithdrawal: true, matchedAccountId: 'bank' }), {
+      accounts: noCash,
+      defaultAccountId: 'bank',
+      like: null,
+    });
+    expect(needsAPerson(d, noCash, 'EGP', 1)).not.toBeNull();
   });
 });

@@ -621,6 +621,26 @@ export default function RecordScreen() {
     [accounts, existing, fetchFor, homeCurrency, rateText]
   );
 
+  /**
+   * Opened on a bank message with Settings › AI › Bank messages › *Fetch
+   * exchange rates* on: ask for the rate the message needs straight away, as
+   * "Add it" does. The exception to "never fetch on mount" above, because here
+   * the screen KNOWS a rate is needed — and the person asked for it. Once per
+   * mount, and only into an empty field; a failure says why and stays manual.
+   */
+  const bankAutoRate = useSetting('bankAutoRate');
+  useEffect(() => {
+    if (!draft || !bankAutoRate) return;
+    // A tick later, not inside the effect: the fetchers set state at once.
+    const start = setTimeout(() => {
+      if (abroad && abroadRateText.trim() === '') void fetchAbroadRate();
+      else if (!abroad && foreign && rateText.trim() === '') void fetchFor(currency);
+    }, 0);
+    return () => clearTimeout(start);
+    // Deliberately once, on open: later edits are the person's to make.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Only categories of the matching kind are offered — a category is income XOR
   // expense, so showing all of them would just invite an invalid pick.
   const categoryTree = useMemo(
@@ -1741,6 +1761,12 @@ export default function RecordScreen() {
                     )}`
                   : ''}{' '}
                 — estimate, correct it when the statement lands
+              </Text>
+            ) : rateError ? (
+              // A failed fetch SAYS so — the field stays typeable, and a blank
+              // with no reason reads as the app having forgotten to try.
+              <Text className="mt-1 text-[11px] text-muted" testID="abroad-rate-error">
+                {rateError}
               </Text>
             ) : null}
           </View>

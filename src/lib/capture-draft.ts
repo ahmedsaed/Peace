@@ -16,6 +16,7 @@
  */
 
 import { captureNote } from './bank-sms';
+import { type AccountKind } from './liability';
 
 /** The fields of a capture the draft reads. */
 export type DraftCapture = {
@@ -31,7 +32,7 @@ export type DraftCapture = {
   postedAt: Date;
 };
 
-export type DraftAccount = { id: string; type: string; currency: string };
+export type DraftAccount = { id: string; type: AccountKind; currency: string };
 
 export type CaptureDraft = {
   /** A withdrawal is a TRANSFER into cash, never spending. Null when unread. */
@@ -107,6 +108,42 @@ export function captureDraft(
 }
 
 /**
+ * The one exchange rate a draft is missing, when a rate is ALL it is missing.
+ *
+ * - `abroad`: a purchase in another currency on an account held in the home
+ *   currency — the rate into the account's currency, what the bank settles in.
+ *   Card or debit card on a bank account alike (`createCardPurchase`); only an
+ *   account with a commission profile gets a fee row.
+ * - `home`: a record on an account held in another currency — the rate into
+ *   the home currency, for reporting.
+ *
+ * Anything needing two rates at once, or a rate for a transfer, is left to a
+ * person: that is two numbers on one screen, not a lookup.
+ */
+export type RateNeed = { kind: 'abroad' | 'home'; from: string; to: string };
+
+export function rateNeeded(
+  draft: CaptureDraft,
+  accounts: DraftAccount[],
+  homeCurrency: string
+): RateNeed | null {
+  if (draft.amountMinor === null || draft.type === null) return null;
+  const account = accounts.find((a) => a.id === draft.accountId);
+  if (!account) return null;
+  const home = homeCurrency.toUpperCase();
+  const accountHome = account.currency.toUpperCase() === home;
+  if (draft.abroad) {
+    return draft.type === 'expense' && accountHome
+      ? { kind: 'abroad', from: draft.abroad, to: account.currency }
+      : null;
+  }
+  if (!accountHome && draft.type !== 'transfer') {
+    return { kind: 'home', from: account.currency, to: homeCurrency };
+  }
+  return null;
+}
+
+/**
  * Why a draft cannot be written without a person, or null when it can.
  *
  * "Add it" writes only what needs no decision. Each reason is something the
@@ -116,14 +153,20 @@ export function captureDraft(
 export function needsAPerson(
   draft: CaptureDraft,
   accounts: DraftAccount[],
-  homeCurrency: string
+  homeCurrency: string,
+  /** A fetched rate for exactly what `rateNeeded` asked for, if one was fetched. */
+  rate: number | null = null
 ): string | null {
   if (draft.amountMinor === null || draft.type === null) return 'nothing to write yet';
   const account = accounts.find((a) => a.id === draft.accountId);
   if (!account) return 'no account';
-  if (draft.abroad) return 'spent abroad: needs the rate';
+  const rateIsAnswer =
+    rate !== null && Number.isFinite(rate) && rate > 0 && rateNeeded(draft, accounts, homeCurrency);
+  if (draft.abroad) return rateIsAnswer ? null : 'spent abroad: needs the rate';
   const home = homeCurrency.toUpperCase();
-  if (account.currency.toUpperCase() !== home) return 'foreign account: needs the rate';
+  if (account.currency.toUpperCase() !== home) {
+    return rateIsAnswer ? null : 'foreign account: needs the rate';
+  }
   if (draft.type === 'transfer') {
     const to = accounts.find((a) => a.id === draft.toAccountId);
     if (!to) return 'no cash account to move it to';
