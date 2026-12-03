@@ -282,7 +282,7 @@ export function PositionSheet({
             {setAsideMinor !== 0 ? (
               <Line
                 label="Set aside"
-                hint="Moved into, out of, or earned in accounts set aside"
+                hint="Moved to or from, or earned in, set-aside accounts"
                 minor={setAsideMinor}
                 money={money}
                 home={homeCurrency}
