@@ -2,7 +2,9 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'rea
 
 import { Icon } from '@/components/icon';
 import type { BankCapture } from '@/db/schema';
+import { useBankInbox } from '@/state/bank';
 import { useMoney } from '@/state/money';
+import { useSetting } from '@/state/settings';
 import { SheetPanel } from '@/components/sheet-panel';
 import { useTheme } from '@/state/theme';
 
@@ -34,7 +36,15 @@ export function BankRow({
 }) {
   const palette = useTheme();
   const money = useMoney();
-  const reading = capture.status === 'pending';
+  /**
+   * PENDING IS TWO STATES. Being read right now — a spinner — or waiting after a
+   * read that timed out or met a busy model, which nothing will touch again
+   * until the next launch, foreground or message. A spinner on the second one
+   * claimed work that was not happening; it gets the retry arrow, and a tap.
+   */
+  const reading = useBankInbox((state) => state.readingId === capture.id);
+  const queued = capture.status === 'pending' && !reading;
+  const aiEnabled = useSetting('aiEnabled');
   const sign = capture.direction === 'in' ? '' : '-';
 
   /**
@@ -85,6 +95,15 @@ export function BankRow({
            appears the instant the message lands and the reading takes a network
            round trip — without this it looks like a message with no amount. */
         <ActivityIndicator size="small" color={palette.accent} testID="bank-reading" />
+      ) : queued && aiEnabled ? (
+        <Pressable
+          onPress={() => useBankInbox.getState().retry()}
+          hitSlop={12}
+          testID="bank-retry"
+          accessibilityRole="button"
+          accessibilityLabel="Read this message again">
+          <Icon name="refresh" size={18} color={palette.accent} />
+        </Pressable>
       ) : capture.amountMinor === null ? (
         // No amount means the model found nothing usable. A dash rather than a
         // zero: zero is a number, and this is the absence of one.

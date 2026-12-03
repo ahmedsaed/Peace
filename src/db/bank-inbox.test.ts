@@ -180,6 +180,31 @@ describe('reading what is waiting', () => {
     expect(pendingCaptures(db)).toHaveLength(1);
   });
 
+  /**
+   * A message put back after a failure must not look like one being read.
+   *
+   * Both are `pending`, so the screen can only tell them apart by being told
+   * which one is in flight — and told when it stops, on EVERY way it can stop.
+   * Missing the clear on a timeout is exactly the bug: a spinner on a message
+   * that nothing will touch until the app is next opened.
+   */
+  it('says which message is being read, and clears it however the read ends', async () => {
+    queue('Purchase of EGP 450 at CARREFOUR', 'Purchase of EGP 90 at CREME');
+    const [first, second] = pendingCaptures(db);
+    const seen: (string | null)[] = [];
+    mocked.readBankMessage
+      .mockResolvedValueOnce(GOOD)
+      .mockRejectedValue(new GeminiError('Gemini did not answer in time.', true));
+
+    await read('EGP', 'gemini-flash-latest', '', undefined, {
+      onReading: (id) => seen.push(id),
+    });
+
+    expect(seen).toEqual([first.id, null, second.id, null]);
+    // The second is waiting again, and nothing claims to be reading it.
+    expect(pendingCaptures(db).map((c) => c.id)).toEqual([second.id]);
+  });
+
   /** One retry turns most 503s into a reading nobody knew was at risk. */
   it('retries once, and keeps the reading when the second attempt lands', async () => {
     queue('Purchase of EGP 450');

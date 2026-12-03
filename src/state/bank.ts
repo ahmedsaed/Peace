@@ -29,12 +29,25 @@ type BankInboxStore = {
   captures: BankCapture[];
   /** Captured but not yet read, for the Settings card to report. */
   waiting: number;
+  /**
+   * The message being read at this moment, or null.
+   *
+   * `pending` alone cannot say this: a message whose read timed out or met a
+   * busy model is put back as `pending` too, and a spinner on it claims work
+   * that is not happening. The row spins only for this id and offers a retry
+   * for every other pending one.
+   */
+  readingId: string | null;
+  /** Read what is waiting now. Set by the catch-up hook, which holds the settings. */
+  retry: () => void;
   reload: () => void;
 };
 
 export const useBankInbox = create<BankInboxStore>((set) => ({
   captures: [],
   waiting: 0,
+  readingId: null,
+  retry: () => {},
   reload: () =>
     set({
       captures: reviewableCaptures(db),
@@ -68,6 +81,15 @@ export function BankCatchUp(): null {
 let running = false;
 
 /**
+ * A catch-up asked for WHILE one was running, kept rather than dropped.
+ *
+ * Dropping it meant a message arriving during a read was not even drained — no
+ * row at all — until the next launch, foreground or message. One more pass
+ * after the current one, with the newest settings, covers any number of asks.
+ */
+let again: Parameters<typeof runBankCatchUp>[0] | null = null;
+
+/**
  * Drain whatever was captured and read it.
  *
  * Exported because more than one thing legitimately wants to run it: the hook
@@ -86,7 +108,10 @@ export async function runBankCatchUp(input: {
   /** Settings › AI › Use AI. Off: messages are still captured, and wait unread. */
   aiEnabled: boolean;
 }): Promise<void> {
-  if (running) return;
+  if (running) {
+    again = input;
+    return;
+  }
   running = true;
   try {
     // Asked every time rather than cached: the user can switch capture off in
@@ -119,7 +144,10 @@ export async function runBankCatchUp(input: {
         input.geminiModel,
         input.guidance ?? '',
         () => useBankInbox.getState().reload(),
-        { learnFromHistory: input.learnFromHistory ?? true }
+        {
+          learnFromHistory: input.learnFromHistory ?? true,
+          onReading: (readingId) => useBankInbox.setState({ readingId }),
+        }
       )
     );
 
@@ -140,6 +168,12 @@ export async function runBankCatchUp(input: {
     console.warn('[bank] catch-up failed', error);
   } finally {
     running = false;
+    useBankInbox.setState({ readingId: null });
+    if (again) {
+      const next = again;
+      again = null;
+      void runBankCatchUp(next);
+    }
   }
 }
 
@@ -168,6 +202,7 @@ export function useBankCatchUp(): void {
 
   useEffect(() => {
     const attempt = () => runBankCatchUp(state.current);
+    useBankInbox.setState({ retry: () => void attempt() });
 
     void attempt();
 

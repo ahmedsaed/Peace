@@ -139,9 +139,17 @@ export async function readPending(
      */
     learnFromHistory?: boolean;
     now?: Date;
+    /**
+     * Which message is being read RIGHT NOW, and null once it is settled.
+     *
+     * A message left pending after a failure looks exactly like one in flight
+     * — same status, same row — so without this the screen kept a spinner on a
+     * message nothing was reading, until the next launch or capture tried again.
+     */
+    onReading?: (captureId: string | null) => void;
   } = {}
 ): Promise<ReadOutcome> {
-  const { learnFromHistory = true, now = new Date() } = options;
+  const { learnFromHistory = true, now = new Date(), onReading } = options;
   const waiting = pendingCaptures(db);
   if (waiting.length === 0) return { read: 0, failed: 0, deferred: 0 };
 
@@ -196,16 +204,22 @@ export async function readPending(
     // Only records dated before the message: a message read late must not be
     // steered by what was filed after it arrived.
     const past = history ? similarRecords(history, capture.body, capture.postedAt.getTime()) : [];
-    const outcome = await readOne(
-      key,
-      model,
-      capture.body,
-      fallbackCurrency,
-      accountNames,
-      guidance,
-      categoryNames,
-      past
-    );
+    onReading?.(capture.id);
+    let outcome: ReadOne;
+    try {
+      outcome = await readOne(
+        key,
+        model,
+        capture.body,
+        fallbackCurrency,
+        accountNames,
+        guidance,
+        categoryNames,
+        past
+      );
+    } finally {
+      onReading?.(null);
+    }
 
     if (outcome.kind === 'read') {
       const {
