@@ -2,7 +2,7 @@
   {
     "version": "1.41.0",
     "notes": [
-      "Money you have put away, like an emergency fund, can now stay out of Now. Open the account and turn off Count in Now: Now then shows only what you can spend, and moving money into the fund lowers it without counting as spending.",
+      "\"Now\" on Records is now called Available. Money you have put away, like an emergency fund, can stay out of it: open the account and turn off Count as available. Available then shows only what you can spend, and moving money into the fund lowers it without counting as spending.",
       "Accounts lists set-aside accounts in their own group and says how much of your total they hold."
     ]
   },

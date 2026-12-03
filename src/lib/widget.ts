@@ -76,7 +76,7 @@ export type WidgetSnapshot = {
   balance: null | {
     amount: string;
     tone: WidgetTone;
-    /** "now" with carry-over on, "balance" without, as on Records. */
+    /** "available" with carry-over on, "balance" without, as on Records. */
     beside: string;
     /** "Spent $690.00 · earned $4,800.00" */
     foot: string;
@@ -101,7 +101,7 @@ export type WidgetInputs = {
   monthSpentMinor: number;
   monthEarnedMinor: number;
   /** The Records header's third cell: the running position, or the month's balance. */
-  headline: { label: 'Now' | 'Balance'; minor: number };
+  headline: { label: 'Available' | 'Balance'; minor: number };
   /** Live accounts, in the order the Accounts tab lists them. */
   accounts: { name: string; type: AccountKind; currency: string; balanceMinor: number; color: string | null }[];
   locked: boolean;
@@ -161,13 +161,13 @@ function budget(input: WidgetInputs, money: Money, currency: string): WidgetSnap
 }
 
 // The figure the Records header leads with, so the widget and the app never
-// disagree about what "now" is.
+// disagree about what "available" is.
 function balance(input: WidgetInputs, money: Money, currency: string): WidgetSnapshot['balance'] {
   const { headline } = input;
   return {
     amount: money(headline.minor, currency),
     tone: headline.minor < 0 ? 'expense' : 'income',
-    beside: headline.label === 'Now' ? 'now' : 'balance',
+    beside: headline.label === 'Available' ? 'available' : 'balance',
     foot: `Spent ${money(Math.abs(input.monthSpentMinor), currency)} · earned ${money(
       Math.abs(input.monthEarnedMinor),
       currency

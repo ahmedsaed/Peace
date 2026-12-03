@@ -226,23 +226,23 @@ export default function AccountScreen() {
         ) : null}
 
         {/* SET ASIDE: an emergency fund, put away on purpose. Worded as what
-            the switch DOES ("count in Now") rather than as a kind of account —
+            the switch DOES ("count as available") rather than as a kind of account —
             a savings account used for everyday money stays on, and only money
             somebody has decided not to live on comes off. */}
         <View className="mb-4 flex-row items-center gap-3 rounded-lg bg-surface px-4 py-3">
           <View className="flex-1">
-            <Text className="text-base text-ink">Count in Now</Text>
+            <Text className="text-base text-ink">Count as available</Text>
             <Text className="text-xs leading-4 text-muted">
               {setAside
-                ? 'Set aside: its balance stays out of Now and it is off the record screen’s account list. Its records still count as income and expense.'
-                : 'Turn off for money you have put away, like an emergency fund, so Now shows only what you can spend.'}
+                ? 'Set aside: its balance is not counted as available, and it is off the record screen’s account list. Its records still count as income and expense.'
+                : 'Turn off for money you have put away, like an emergency fund, so Available shows only what you can spend.'}
             </Text>
           </View>
           <Switch
             value={!setAside}
             onValueChange={(on) => setSetAside(!on)}
             testID="account-count-in-now"
-            accessibilityLabel="Count in Now"
+            accessibilityLabel="Count as available"
             {...switchColors}
           />
         </View>

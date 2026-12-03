@@ -173,7 +173,7 @@ export default function AccountsScreen() {
         )}
         {setAsideHeld ? (
           <Text className="mt-1 text-xs text-muted" testID="accounts-set-aside-total">
-            {setAsideHeld} of it set aside, not in Now
+            {setAsideHeld} of it set aside, not available
           </Text>
         ) : null}
       </View>
@@ -189,11 +189,11 @@ export default function AccountsScreen() {
         ))}
 
         {/* Open, not collapsed like the archive: these are live accounts that
-            money still moves into. Only the heading says they are not in Now. */}
+            money still moves into. Only the heading says they are not available. */}
         {setAside.length > 0 ? (
           <View className="gap-3" testID="accounts-set-aside">
             <Text className="px-1 pt-2 text-[10px] uppercase tracking-widest text-muted">
-              Set aside · not in Now
+              Set aside · not available
             </Text>
             {setAside.map((account) => (
               <AccountRow

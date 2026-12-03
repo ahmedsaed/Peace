@@ -92,7 +92,7 @@
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="now"
+                    android:text="available"
                     android:textColor="#9A8E79"
                     android:textSize="13sp" />
             </LinearLayout>

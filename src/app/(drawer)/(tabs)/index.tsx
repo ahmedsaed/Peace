@@ -203,7 +203,7 @@ export default function RecordsScreen() {
   // two chances for a sheet to explain a number the cell above it is not
   // showing.
   const headline = carryOver
-    ? { label: 'Now', minor: running, testID: 'summary-running' }
+    ? { label: 'Available', minor: running, testID: 'summary-running' }
     : { label: 'Balance', minor: summary.balanceMinor, testID: 'summary-balance' };
   // One line, not two. The carry scan and the month query can each turn up
   // records they cannot value, and telling the user about them separately would
@@ -257,7 +257,7 @@ export default function RecordsScreen() {
       <MonthHeader period={period} onChange={setPeriod}>
         {/* The third cell carries EITHER the month's net or the running
             position, never both and never an extra row. "Balance" is
-            income minus expense for this month; "Now" is what you are actually
+            income minus expense for this month; "Available" is what you are actually
             holding, which is the more useful of the two once there is a
             position to hold — and it is the number the Accounts screen shows,
             so the two agree by construction.

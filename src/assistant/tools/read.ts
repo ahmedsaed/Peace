@@ -514,7 +514,7 @@ const getBalances: ReadTool = {
         })),
         totals_by_currency: balanceByCurrency(ctx.db).map((t) => ctx.figures.cite(t.balanceMinor, t.currency)),
         total_held_in_home_currency: ctx.figures.cite(totalHeld(ctx.db, ctx.homeCurrency), ctx.homeCurrency),
-        // What the Records header calls "Now": everything but set-aside money.
+        // What the Records header calls "Available": everything but set-aside money.
         available_to_spend: ctx.figures.cite(
           totalHeld(ctx.db, ctx.homeCurrency, { spendableOnly: true }),
           ctx.homeCurrency

@@ -51,7 +51,7 @@ appId: dev.merope.peace.oss
     id: "accounts-set-aside"
 - assertVisible:
     id: "accounts-set-aside-total"
-    text: "E£5,000.00 of it set aside, not in Now"
+    text: "E£5,000.00 of it set aside, not available"
 - takeScreenshot: 01-set-aside-accounts
 
 # THE ASSERTION THAT MATTERS: five thousand is held and none of it is in Now.
@@ -121,4 +121,4 @@ appId: dev.merope.peace.oss
     text: "E£5,000.00"
 - assertVisible:
     id: "accounts-set-aside-total"
-    text: "E£6,000.00 of it set aside, not in Now"
+    text: "E£6,000.00 of it set aside, not available"

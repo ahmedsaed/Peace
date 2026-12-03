@@ -51,7 +51,7 @@ export function PositionSheet({
 }: {
   visible: boolean;
   onClose: () => void;
-  /** "Now" or "Balance" — whichever the cell is currently showing. */
+  /** "Available" or "Balance" — whichever the cell is currently showing. */
   label: string;
   period: Period;
   homeCurrency: string;
@@ -61,7 +61,7 @@ export function PositionSheet({
   incomeMinor: number;
   expenseMinor: number;
   adjustmentMinor: number;
-  /** `PeriodSummary.setAsideMinor` when the cell is "Now"; zero for "Balance". */
+  /** `PeriodSummary.setAsideMinor` when the cell is "Available"; zero for "Balance". */
   setAsideMinor: number;
 }) {
   const periodLabel = usePeriodLabel();
@@ -73,7 +73,7 @@ export function PositionSheet({
   // the table. An ACTIVE one at zero stays: "Cash — E£0.00" is an answer, and a
   // list whose rows appear and disappear with the data is one you cannot scan.
   //
-  // SET-ASIDE ACCOUNTS LEAVE THE TABLE when the cell is "Now": the columns add
+  // SET-ASIDE ACCOUNTS LEAVE THE TABLE when the cell is "Available": the columns add
   // up to it, and their money is deliberately not in it. They are named under
   // the table instead, so the money is never somewhere the sheet cannot say.
   // "Balance" is the month's income less expense, which DOES include them.
@@ -138,7 +138,7 @@ export function PositionSheet({
                   ? `Where you stood at the end of ${periodLabel(period)}`
                   : period > currentPeriod()
                     ? `Where you would stand by the end of ${periodLabel(period)}`
-                    : 'What you are holding right now'}
+                    : 'What you can spend right now'}
             </Text>
           </View>
           <Pressable onPress={onClose} hitSlop={16} testID="position-close">
@@ -282,7 +282,7 @@ export function PositionSheet({
             {setAsideMinor !== 0 ? (
               <Line
                 label="Set aside"
-                hint="Moved into, out of, or earned in accounts kept out of Now"
+                hint="Moved into, out of, or earned in accounts set aside"
                 minor={setAsideMinor}
                 money={money}
                 home={homeCurrency}
@@ -311,7 +311,7 @@ export function PositionSheet({
           {setAside.length > 0 ? (
             <Text className="px-4 pt-4 text-[11px] leading-4 text-muted" testID="position-set-aside-held">
               {setAside.map((account) => account.name).join(', ')}{' '}
-              {setAside.length === 1 ? 'is' : 'are'} set aside and not in {label}:{' '}
+              {setAside.length === 1 ? 'is' : 'are'} set aside and not available:{' '}
               {money(setAsideHeld, homeCurrency)}.
             </Text>
           ) : null}
