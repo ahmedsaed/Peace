@@ -93,9 +93,9 @@ difference behind one small module per concern, never as `if (flavor === …)` a
 artifact, and — unless the track input is `none` — uploads it to that track as a DRAFT, which
 waits for "Roll out" in Play Console — and, with `internal` on (the default), RELEASES the same
 versionCode to internal testing in the same edit, so it reaches the owner's phone within minutes
-while the closed testers still wait for the click. With `open` on (also the default) the same build
-lands on OPEN testing — the API calls that track `beta` — with the same status as the chosen track,
-so a draft there waits for its own "Roll out". Nothing builds or uploads one automatically, because every
+while the closed testers still wait for the click. The `open` input puts the same build on OPEN
+testing — the API calls that track `beta` — and by default RELEASES it there at once (`completed`);
+`draft` holds it for its own "Roll out" and `off` skips the track. Nothing builds or uploads one automatically, because every
 upload burns its versionCode for good. **There is no key**: Workload Identity Federation lets this
 workflow, in this repo, on `main`, act as the `peace-play-upload` service account for an hour
 (`PLAY_WIF_PROVIDER` and `PLAY_SERVICE_ACCOUNT` are repository VARIABLES, not secrets). That account
