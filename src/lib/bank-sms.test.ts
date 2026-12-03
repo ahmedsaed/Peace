@@ -1,4 +1,5 @@
 import {
+  BANK_RESPONSE_SCHEMA,
   BankSmsError,
   EMPTY_BANK_READING,
   buildBankPrompt,
@@ -10,6 +11,7 @@ import {
   parseBankReading,
   parseCaptures,
 } from './bank-sms';
+import type { PastRecord } from './bank-history';
 
 /**
  * WHICH MESSAGES ARE EVEN LOOKED AT.
@@ -140,6 +142,7 @@ describe('reading what came back', () => {
       account: null,
       category: null,
       withdrawal: false,
+      similarTo: [],
     });
   });
 
@@ -362,5 +365,128 @@ describe('the prompt', () => {
     // Balance alerts and OTPs vastly outnumber transactions in a bank's SMS
     // traffic, and each one read as a purchase is a junk record.
     expect(buildBankPrompt('x')).toMatch(/OTPs/);
+  });
+});
+
+describe('earlier records in the prompt', () => {
+  const past: PastRecord[] = [
+    {
+      id: 'a',
+      note: 'CREME\n\nPurchase of EGP 85.00 at CREME, card 4821. Balance 9,120.50',
+      occurredAt: 1,
+      kind: 'expense',
+      category: 'Coffee',
+      account: 'Bank',
+    },
+    {
+      id: 'b',
+      note: 'CREME\n\nPurchase of EGP 60.00 at CREME, card 4821',
+      occurredAt: 2,
+      kind: 'expense',
+      category: 'Coffee',
+      account: 'Bank',
+    },
+  ];
+  const body = 'Purchase of EGP 45.00 at PAYMOB-*CREME, card 4821';
+
+  /**
+   * OFF MEANS EXACTLY WHAT IT WAS. With the setting off, or nothing similar,
+   * the prompt is byte-for-byte the one the model was always sent.
+   */
+  it('changes nothing when there are no past records', () => {
+    expect(buildBankPrompt(body, ['Bank'], 'rule', ['Coffee'], [])).toBe(
+      buildBankPrompt(body, ['Bank'], 'rule', ['Coffee'])
+    );
+    expect(buildBankPrompt(body)).not.toMatch(/Past records/);
+  });
+
+  it('lists them after the accounts and categories, before the message', () => {
+    const prompt = buildBankPrompt(body, ['Bank'], '', ['Coffee'], past);
+    const at = prompt.indexOf('Past records:');
+    expect(at).toBeGreaterThan(prompt.indexOf('The categories to choose from'));
+    expect(at).toBeLessThan(prompt.indexOf('The message:'));
+    expect(prompt.endsWith(`The message:\n${body}`)).toBe(true);
+    expect(prompt).toContain('[1] filed as expense › Coffee, account Bank: CREME ⏎  ⏎ Purchase');
+    expect(prompt).toContain('[2] filed as expense › Coffee, account Bank');
+  });
+
+  /** The other transactions' figures never leave the phone; the shared card tail does. */
+  it('sends no figure from another transaction', () => {
+    const prompt = buildBankPrompt(body, [], '', [], past);
+    expect(prompt).not.toMatch(/85|9,120|120\.50|60\.00/);
+    // "00" and "4821" are in the new message too, so they are being sent anyway.
+    expect(prompt).toContain('EGP #.00 at CREME, card 4821. Balance #,#.#');
+  });
+
+  it('asks for the numbers of the ones naming the same counterparty', () => {
+    expect(BANK_RESPONSE_SCHEMA.properties.similar_to).toEqual({
+      type: 'array',
+      items: { type: 'integer' },
+    });
+  });
+});
+
+describe('which past records the model cited', () => {
+  const base = { amount: 45, direction: 'out' };
+
+  it('keeps whole numbers naming a record that was shown', () => {
+    expect(parseBankReading({ ...base, similar_to: [1, 3] }, 'EGP', 5).similarTo).toEqual([1, 3]);
+  });
+
+  it('drops numbers out of range, repeats, fractions and non-numbers', () => {
+    expect(
+      parseBankReading({ ...base, similar_to: [0, 6, 2, 2, 1.5, '3', null, -1, 4] }, 'EGP', 5)
+        .similarTo
+    ).toEqual([2, 4]);
+  });
+
+  /** A number when nothing was shown points at nothing. */
+  it('keeps nothing when no past records were shown', () => {
+    expect(parseBankReading({ ...base, similar_to: [1, 2] }).similarTo).toEqual([]);
+  });
+
+  /** A hint on top of a reading: junk here must not cost the amount. */
+  it('never throws over it', () => {
+    for (const similar_to of ['1,2', { 1: true }, null, undefined, 7]) {
+      const reading = parseBankReading({ ...base, similar_to }, 'EGP', 5);
+      expect(reading.similarTo).toEqual([]);
+      expect(reading.amountMinor).toBe(4500);
+    }
+  });
+});
+
+describe('a note that says it has been seen before', () => {
+  const capture = { merchant: 'AHMED M*** S***', body: 'Instant transfer to AHMED M*** S***' };
+
+  it('names the earlier records under the merchant, with the person\'s own label', () => {
+    expect(captureNote(capture, { count: 4, label: 'Mum' })).toBe(
+      'AHMED M*** S***\nLike 4 earlier records: Mum\n\nInstant transfer to AHMED M*** S***'
+    );
+  });
+
+  it('leaves the label off when it would only repeat the merchant', () => {
+    expect(captureNote({ merchant: 'CREME', body: 'Paid at CREME' }, { count: 2, label: 'creme' })).toBe(
+      'CREME\nLike 2 earlier records\n\nPaid at CREME'
+    );
+    expect(captureNote({ merchant: 'CREME', body: 'Paid at CREME' }, { count: 2, label: null })).toBe(
+      'CREME\nLike 2 earlier records\n\nPaid at CREME'
+    );
+  });
+
+  /** The bank's own words still survive whole beneath it. */
+  it('still keeps the whole message', () => {
+    expect(captureNote(capture, { count: 2, label: 'Mum' }).endsWith(`\n\n${capture.body}`)).toBe(
+      true
+    );
+  });
+
+  /**
+   * Never INSTEAD of a merchant line. The first line is the label people read
+   * and rename, and the next message's hint is read back off it.
+   */
+  it('adds nothing when there is no merchant to put it under', () => {
+    expect(captureNote({ merchant: null, body: 'Debit 450' }, { count: 3, label: 'Mum' })).toBe(
+      'Debit 450'
+    );
   });
 });

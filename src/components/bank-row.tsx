@@ -45,7 +45,14 @@ export function BankRow({
    * the information: it is what tells the user which purchase this is, and
    * without it the row is an anonymous grey bar they have to open to identify.
    */
-  const subtitle = capture.status === 'parsed' ? `from ${capture.sender}` : capture.body;
+  const subtitle =
+    capture.status === 'parsed'
+      ? // Filed the way earlier records of the same counterparty were — said
+        // here so a category the message alone could not give is explained.
+        capture.similarCount
+        ? `from ${capture.sender} · like ${capture.similarCount} earlier records`
+        : `from ${capture.sender}`
+      : capture.body;
 
   return (
     <Pressable

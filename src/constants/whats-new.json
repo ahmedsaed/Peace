@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.39.0",
+    "notes": [
+      "Bank messages now learn from how you filed the same payee before. Pay the same shop or person a few times and the next message from them lands in the category you always use, even when the bank only gives a masked name or a phone number.",
+      "Peace shows Gemini your similar earlier records with their figures hidden. You can turn this off under Settings › AI › Bank messages › Learn from past records."
+    ]
+  },
+  {
     "version": "1.38.4",
     "notes": [
       "A new icon: a pothos leaf on the wallet. It thrives on a little attention, and so does your money."

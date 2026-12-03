@@ -6,12 +6,14 @@
  * orchestration in `db/bank-inbox.ts` — this file only stores and retrieves.
  */
 
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
 import { type BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 
+import type { PastRecord } from '../../lib/bank-history';
 import { newId } from '../../lib/id';
 import * as schema from '../schema';
-import { bankCaptures } from '../schema';
+import { accounts, bankCaptures, categories, transactions } from '../schema';
+import { ledgerSide } from './predicates';
 
 type Db = BaseSQLiteDatabase<'sync', unknown, typeof schema>;
 
@@ -83,6 +85,12 @@ export type ParsedFields = {
   matchedCategoryId: string | null;
   /** Cash out of a machine: a transfer, never spending. */
   isWithdrawal: boolean;
+  /**
+   * The most recent earlier record the model said is the same counterparty, and
+   * how many it cited. Both null unless it cited at least two.
+   */
+  similarTransactionId?: string | null;
+  similarCount?: number | null;
 };
 
 /** What the model made of a message. */
@@ -181,4 +189,75 @@ export function forgetHandled(db: Db, now: Date, days = 30): number {
     .where(inArray(bankCaptures.id, doomed.map((row) => row.id)))
     .run();
   return doomed.length;
+}
+
+/**
+ * The ledger's memory of bank messages: recent records with a note, and how
+ * each is filed NOW.
+ *
+ * The notes are the memory because captures are forgotten after a month
+ * (`forgetHandled`) while a saved record keeps the message in its note. The
+ * CURRENT category and account are the truth, because they already carry every
+ * correction made since the record was saved.
+ *
+ * THE INCOMING LEG OF A TRANSFER IS LEFT OUT and the outgoing one kept: both
+ * carry the same note, and the leg the money left from is the one a bank
+ * message describes — cash out of a machine is a transfer to Cash, and exactly
+ * the history the next withdrawal wants. Corrections are left out too; nobody
+ * files a bank message as one.
+ *
+ * Bounded twice — a year back, and the most recent `limit` of those — because
+ * the whole corpus is indexed in memory on every catch-up.
+ */
+export function bankHistoryCorpus(db: Db, now: Date, limit = 2000): PastRecord[] {
+  const since = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+  const rows = db
+    .select({
+      id: transactions.id,
+      note: transactions.note,
+      occurredAt: transactions.occurredAt,
+      amountMinor: transactions.amountMinor,
+      transferPairId: transactions.transferPairId,
+      isAdjustment: transactions.isAdjustment,
+      isRefund: transactions.isRefund,
+      category: categories.name,
+      account: accounts.name,
+    })
+    .from(transactions)
+    .innerJoin(accounts, eq(accounts.id, transactions.accountId))
+    .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .where(
+      and(
+        gte(transactions.occurredAt, since),
+        sql`trim(coalesce(${transactions.note}, '')) <> ''`,
+        eq(transactions.isAdjustment, false),
+        // A transfer is two rows; keep the leg the money LEFT.
+        sql`(${transactions.transferPairId} is null or ${transactions.amountMinor} < 0)`
+      )
+    )
+    .orderBy(desc(transactions.occurredAt))
+    .limit(limit)
+    .all();
+
+  return rows.map((row) => ({
+    id: row.id,
+    note: row.note ?? '',
+    occurredAt: row.occurredAt.getTime(),
+    kind: ledgerSide(row),
+    category: row.category,
+    account: row.account,
+  }));
+}
+
+/** The note and category name of the record a capture was linked to. */
+export function similarSource(
+  db: Db,
+  transactionId: string
+): { note: string | null; category: string | null } | undefined {
+  return db
+    .select({ note: transactions.note, category: categories.name })
+    .from(transactions)
+    .leftJoin(categories, eq(categories.id, transactions.categoryId))
+    .where(eq(transactions.id, transactionId))
+    .get();
 }

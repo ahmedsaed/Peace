@@ -662,6 +662,20 @@ export const bankCaptures = sqliteTable(
      * the month reads high and the cash account never fills.
      */
     isWithdrawal: integer('is_withdrawal', { mode: 'boolean' }).notNull().default(false),
+    /**
+     * The most recent EARLIER record the model said names the same counterparty
+     * — the same shop, the same person — as this message.
+     *
+     * Set only when at least two were cited, because one past record is not a
+     * habit and is not allowed to steer the reading (`lib/bank-history.ts`).
+     * SET NULL, never cascade: deleting an old record must not take a message
+     * with it, and the hint it fed is decoration on the note.
+     */
+    similarTransactionId: text('similar_transaction_id').references(() => transactions.id, {
+      onDelete: 'set null',
+    }),
+    /** How many earlier records were cited — two or more, or null. */
+    similarCount: integer('similar_count'),
 
     /** Set once a record has been saved from this message. */
     transactionId: text('transaction_id').references(() => transactions.id, {

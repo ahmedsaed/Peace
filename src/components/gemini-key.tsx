@@ -81,6 +81,7 @@ export function GeminiKeyRows() {
         homeCurrency: settings.homeCurrency,
         geminiModel: settings.geminiModel,
         guidance: settings.bankGuidance,
+        learnFromHistory: settings.bankLearnFromHistory,
         aiEnabled: settings.aiEnabled,
       });
     } catch (e) {
@@ -103,6 +104,7 @@ export function GeminiKeyRows() {
     settings.homeCurrency,
     settings.geminiModel,
     settings.bankGuidance,
+    settings.bankLearnFromHistory,
     settings.aiEnabled,
   ]);
 

@@ -82,6 +82,18 @@ export const SETTING_DEFAULTS = {
    */
   receiptGuidance: '' as string,
   bankGuidance: '' as string,
+  /**
+   * Show the model the earlier records a bank message looks like, with how each
+   * was filed, so a person paid every month is filed the way they always are
+   * (`lib/bank-history.ts`).
+   *
+   * ON by default, and a missing row means on: it only does anything once bank
+   * messages are being read at all, which is already the person agreeing to
+   * send their bank's messages to Google — and what this adds is more of the
+   * same kind of text, with every number from another transaction masked.
+   * Off: nothing is retrieved and the prompt is what it always was.
+   */
+  bankLearnFromHistory: true as boolean,
   /** What a spoken record could not know: "the card" is CIB Visa, and so on. */
   voiceGuidance: '' as string,
 

@@ -81,6 +81,8 @@ export async function runBankCatchUp(input: {
   homeCurrency: string;
   geminiModel: string;
   guidance?: string;
+  /** Settings › Bank messages › Learn from past records. On when not said. */
+  learnFromHistory?: boolean;
   /** Settings › AI › Use AI. Off: messages are still captured, and wait unread. */
   aiEnabled: boolean;
 }): Promise<void> {
@@ -112,8 +114,12 @@ export async function runBankCatchUp(input: {
      * cheap to reload and the screens are already subscribed.
      */
     const outcome = await track('bank:read', () =>
-      readPending(input.homeCurrency, input.geminiModel, input.guidance ?? '', () =>
-        useBankInbox.getState().reload()
+      readPending(
+        input.homeCurrency,
+        input.geminiModel,
+        input.guidance ?? '',
+        () => useBankInbox.getState().reload(),
+        { learnFromHistory: input.learnFromHistory ?? true }
       )
     );
 
@@ -142,14 +148,22 @@ export function useBankCatchUp(): void {
   const homeCurrency = useSetting('homeCurrency');
   const geminiModel = useSetting('geminiModel');
   const guidance = useSetting('bankGuidance');
+  const learnFromHistory = useSetting('bankLearnFromHistory');
   const aiEnabled = useSetting('aiEnabled');
 
   // Read through a ref inside the listener so the subscription is created once
   // rather than rebuilt whenever a setting changes. Written in an effect, never
   // during render — a ref mutated mid-render is invisible to React.
-  const state = useRef({ senders, homeCurrency, geminiModel, guidance, aiEnabled });
+  const state = useRef({
+    senders,
+    homeCurrency,
+    geminiModel,
+    guidance,
+    learnFromHistory,
+    aiEnabled,
+  });
   useEffect(() => {
-    state.current = { senders, homeCurrency, geminiModel, guidance, aiEnabled };
+    state.current = { senders, homeCurrency, geminiModel, guidance, learnFromHistory, aiEnabled };
   });
 
   useEffect(() => {
