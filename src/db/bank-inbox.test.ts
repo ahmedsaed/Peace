@@ -40,11 +40,15 @@ jest.mock('../lib/gemini', () => {
 
 /* eslint-disable import/first */
 import NotificationListener from '../../modules/notification-listener/src/NotificationListenerModule';
+import { buildBankPrompt } from '../lib/bank-sms';
 import { GeminiError, readBankMessage } from '../lib/gemini';
 import { getGeminiKey } from '../lib/secrets';
 import { createTestDb } from '../test/db';
 import { drainCaptures, readPending } from './bank-inbox';
+import { createAccount } from './repo/accounts';
 import { pendingCaptures, recordCaptures } from './repo/bank-captures';
+import { createCategory } from './repo/categories';
+import { createRecord } from './repo/transactions';
 import { bankCaptures } from './schema';
 /* eslint-enable import/first */
 
@@ -174,6 +178,31 @@ describe('reading what is waiting', () => {
     expect(outcome).toEqual({ read: 0, failed: 0, deferred: 1 });
     // Still pending, so the next launch, foreground or capture reads it.
     expect(pendingCaptures(db)).toHaveLength(1);
+  });
+
+  /**
+   * A message put back after a failure must not look like one being read.
+   *
+   * Both are `pending`, so the screen can only tell them apart by being told
+   * which one is in flight — and told when it stops, on EVERY way it can stop.
+   * Missing the clear on a timeout is exactly the bug: a spinner on a message
+   * that nothing will touch until the app is next opened.
+   */
+  it('says which message is being read, and clears it however the read ends', async () => {
+    queue('Purchase of EGP 450 at CARREFOUR', 'Purchase of EGP 90 at CREME');
+    const [first, second] = pendingCaptures(db);
+    const seen: (string | null)[] = [];
+    mocked.readBankMessage
+      .mockResolvedValueOnce(GOOD)
+      .mockRejectedValue(new GeminiError('Gemini did not answer in time.', true));
+
+    await read('EGP', 'gemini-flash-latest', '', undefined, {
+      onReading: (id) => seen.push(id),
+    });
+
+    expect(seen).toEqual([first.id, null, second.id, null]);
+    // The second is waiting again, and nothing claims to be reading it.
+    expect(pendingCaptures(db).map((c) => c.id)).toEqual([second.id]);
   });
 
   /** One retry turns most 503s into a reading nobody knew was at risk. */
@@ -314,5 +343,136 @@ describe('reading what is waiting', () => {
     const prompts = mocked.readBankMessage.mock.calls.map((call) => call[2] as string);
     expect(prompts[0]).toContain('oldest');
     expect(prompts[1]).toContain('newest');
+  });
+});
+
+/**
+ * LEARNING FROM PAST RECORDS. A flow cannot show this — it needs a Gemini key —
+ * so the prompt the model would be sent is asserted here instead. Every name,
+ * number and message is invented.
+ */
+describe('past records in the reading', () => {
+  beforeEach(() => jest.useFakeTimers({ doNotFake: ['Date'] }));
+  afterEach(() => jest.useRealTimers());
+
+  const read = async (...args: Parameters<typeof readPending>) => {
+    const pending = readPending(...args);
+    await jest.runAllTimersAsync();
+    return pending;
+  };
+
+  const MESSAGE = 'Instant transfer of EGP 300 from xxx4410 to AHMED M*** S*** A****. Ref 556677';
+  const NOW = new Date(2026, 7, 20, 12);
+
+  /** Two earlier transfers to the same person, and one typed in later. */
+  const ledger = () => {
+    createAccount(db, { id: 'bank', name: 'Bank', currency: 'EGP' });
+    createCategory(db, { id: 'family', name: 'Family', kind: 'expense' });
+    const older = createRecord(db, {
+      type: 'expense',
+      accountId: 'bank',
+      categoryId: 'family',
+      amountMinor: 50_000,
+      note: 'Mum\n\nInstant transfer of EGP 500 from xxx4410 to AHMED M*** S*** A****. Ref 112233',
+      occurredAt: new Date(2026, 6, 1, 12),
+    });
+    const newer = createRecord(db, {
+      type: 'expense',
+      accountId: 'bank',
+      categoryId: 'family',
+      amountMinor: 70_000,
+      note: 'Mum\n\nInstant transfer of EGP 700 from xxx4410 to AHMED M*** S*** A****. Ref 445566',
+      occurredAt: new Date(2026, 7, 1, 12),
+    });
+    // Typed in by hand AFTER the message arrived: it must not steer the reading.
+    createRecord(db, {
+      type: 'expense',
+      accountId: 'bank',
+      amountMinor: 30_000,
+      note: 'Typed later: transfer to AHMED M*** S*** A****',
+      occurredAt: new Date(2026, 7, 15, 12),
+    });
+    recordCaptures(db, [
+      { captureKey: 'k', sender: 'CIB', body: MESSAGE, postedAt: new Date(2026, 7, 10, 12) },
+    ]);
+    return { older, newer };
+  };
+
+  const sentPrompt = () => mocked.readBankMessage.mock.calls[0][2] as string;
+
+  it('shows the model the earlier look-alikes, numbers masked', async () => {
+    ledger();
+    mocked.readBankMessage.mockResolvedValue({ ...GOOD, similar_to: [] });
+
+    await read('EGP', 'gemini-flash-latest', '', undefined, { now: NOW });
+
+    const prompt = sentPrompt();
+    expect(prompt).toContain('Past records:');
+    expect(prompt).toMatch(/\[1\] filed as expense › Family, account Bank: Mum ⏎/);
+    expect(prompt).toContain('[2] filed as expense › Family');
+    // Only the past: the record typed after the message arrived is not offered.
+    expect(prompt).not.toContain('Typed later');
+    // Another transaction's amount and reference stay on the phone; the account
+    // tail the new message also carries is sent either way.
+    expect(prompt).not.toMatch(/112233|445566|EGP 500|EGP 700/);
+    expect(prompt).toContain('xxx4410');
+    // And the schema asks for the citation.
+    expect(mocked.readBankMessage.mock.calls[0][3].properties).toHaveProperty('similar_to');
+  });
+
+  /** OFF MEANS NOTHING EARLIER LEAVES THE PHONE, and the prompt is as it always was. */
+  it('sends nothing earlier when the setting is off', async () => {
+    ledger();
+    mocked.readBankMessage.mockResolvedValue(GOOD);
+
+    await read('EGP', 'gemini-flash-latest', '', undefined, { learnFromHistory: false, now: NOW });
+
+    const prompt = sentPrompt();
+    expect(prompt).not.toContain('Past records');
+    expect(prompt).not.toContain('Mum');
+    expect(prompt).toBe(buildBankPrompt(MESSAGE, ['Bank'], '', ['Family']));
+  });
+
+  it('links the message to the newest of two or more cited records', async () => {
+    const { newer } = ledger();
+    mocked.readBankMessage.mockResolvedValue({ ...GOOD, similar_to: [1, 2] });
+
+    await read('EGP', 'gemini-flash-latest', '', undefined, { now: NOW });
+
+    const [row] = db.select().from(bankCaptures).all();
+    expect(row.similarTransactionId).toBe(newer.id);
+    expect(row.similarCount).toBe(2);
+  });
+
+  /** One earlier payment is not a habit. */
+  it('links nothing when only one was cited', async () => {
+    ledger();
+    mocked.readBankMessage.mockResolvedValue({ ...GOOD, similar_to: [1] });
+
+    await read('EGP', 'gemini-flash-latest', '', undefined, { now: NOW });
+
+    const [row] = db.select().from(bankCaptures).all();
+    expect(row.status).toBe('parsed');
+    expect(row.similarTransactionId).toBeNull();
+    expect(row.similarCount).toBeNull();
+  });
+
+  it('links nothing when the model cites records it was never shown', async () => {
+    ledger();
+    mocked.readBankMessage.mockResolvedValue({ ...GOOD, similar_to: [7, 9] });
+
+    await read('EGP', 'gemini-flash-latest', '', undefined, { now: NOW });
+
+    expect(db.select().from(bankCaptures).all()[0].similarTransactionId).toBeNull();
+  });
+
+  it('sends no past records section on an empty ledger', async () => {
+    createAccount(db, { id: 'bank', name: 'Bank', currency: 'EGP' });
+    recordCaptures(db, [{ captureKey: 'k', sender: 'CIB', body: MESSAGE, postedAt: NOW }]);
+    mocked.readBankMessage.mockResolvedValue(GOOD);
+
+    await read('EGP', 'gemini-flash-latest', '', undefined, { now: NOW });
+
+    expect(sentPrompt()).toBe(buildBankPrompt(MESSAGE, ['Bank'], '', []));
   });
 });

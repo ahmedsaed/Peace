@@ -40,8 +40,25 @@ const BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
  * JPEG is genuinely slower, and a user who has just photographed a receipt is
  * watching the screen — but without a ceiling a captive portal leaves the
  * button spinning and they cannot tell whether to wait or to type.
+ *
+ * 60s, not 30. MEASURED, December 2026: identical requests to
+ * `gemini-flash-latest` took anywhere from 2 to 61 seconds, and the spread had
+ * nothing to do with the request — the same prompt ran 7s, 23s, 7s and 42s, and
+ * calls with thinking switched off were no faster. At 30s roughly one read in
+ * five was abandoned while Google was still working on it, and the user was
+ * told to try again into the same queue.
  */
-export const READ_TIMEOUT_MS = 30_000;
+export const READ_TIMEOUT_MS = 60_000;
+
+/**
+ * A bank message has nobody waiting on it.
+ *
+ * It is read in the background and its row shows a spinner meanwhile, so the
+ * only cost of waiting is the spinner; the cost of giving up is a message
+ * parked until the next launch. Long enough for the slowest answer measured
+ * (61s) with room to spare.
+ */
+export const BANK_READ_TIMEOUT_MS = 90_000;
 
 /**
  * A failure talking to Gemini.
@@ -273,16 +290,29 @@ export type GeminiModel = {
 };
 
 /**
- * Which models a key may actually call.
+ * Which models a key may actually call AND get a text answer from.
  *
- * Filtered on `generateContent` and nothing else. That is the API's OWN
- * declaration of what a model can do, so it stays right as Google adds and
- * retires them — where a hand-kept list of names to exclude is a parallel rule
- * that goes stale the first week nobody updates it. An embedding model does not
- * advertise `generateContent` and so never appears; a model that advertises it
- * and then cannot read a photo answers with Google's own error, which this
- * module now passes through verbatim.
+ * `generateContent` is the API's own declaration and it is still checked — an
+ * embedding model never advertises it. But it stopped being enough on its own:
+ * Google now serves speech (`-tts`), image (`-image`, "Nano Banana"), music
+ * (`lyria`), transcription, robotics and computer-use models through the same
+ * method, and the picker offered every one of them. Choosing one broke every
+ * AI feature at once, because none of them returns the JSON or the prose this
+ * app asks for. The API has no field that says "answers in text".
+ *
+ * So two rules on top, both about KINDS rather than names. The id must be a
+ * Gemini model — Gemma, Lyria and the agent products are other families with
+ * other contracts. And it must not name an output that is not text. Those
+ * words describe what a model PRODUCES, which changes far more slowly than the
+ * model names do; a new Flash or a new Gemini generation passes without any
+ * edit here.
  */
+const NOT_TEXT = /(^|-)(tts|image|banana|transcribe|robotics|computer-use|embedding|audio|live)(-|$)/;
+
+export function answersInText(id: string): boolean {
+  return id.startsWith('gemini-') && !NOT_TEXT.test(id);
+}
+
 export function parseModelList(body: unknown): GeminiModel[] {
   const models = (body as { models?: unknown } | null)?.models;
   if (!Array.isArray(models)) return [];
@@ -297,7 +327,7 @@ export function parseModelList(body: unknown): GeminiModel[] {
     if (!Array.isArray(methods) || !methods.includes('generateContent')) continue;
 
     const id = name.replace(/^models\//, '');
-    if (id === '') continue;
+    if (id === '' || !answersInText(id)) continue;
 
     out.push({
       id,
@@ -753,7 +783,7 @@ export async function readBankMessage(
   model: string,
   prompt: string,
   responseSchema: unknown,
-  { timeoutMs = READ_TIMEOUT_MS, fetchImpl = fetch }: { timeoutMs?: number; fetchImpl?: typeof fetch } = {}
+  { timeoutMs = BANK_READ_TIMEOUT_MS, fetchImpl = fetch }: { timeoutMs?: number; fetchImpl?: typeof fetch } = {}
 ): Promise<unknown> {
   return generateJson(apiKey, model, [{ text: prompt }], responseSchema, {
     timeoutMs,

@@ -22,13 +22,22 @@ import {
   parseBankReading,
   parseCaptures,
 } from '../lib/bank-sms';
+import {
+  buildHistoryIndex,
+  citedRecords,
+  similarRecords,
+  type HistoryIndex,
+  type PastRecord,
+} from '../lib/bank-history';
 import { matchCategory } from '../lib/receipt';
+import { trackSync } from '../state/stalls';
 import { listAccountsWithBalance } from './repo/accounts';
 import { listCategoriesFlat } from './repo/categories';
 import { GeminiError, readBankMessage } from '../lib/gemini';
 import { getGeminiKey } from '../lib/secrets';
 import { db } from './client';
 import {
+  bankHistoryCorpus,
   markParsed,
   markUnreadable,
   pendingCaptures,
@@ -122,8 +131,25 @@ export async function readPending(
    * on an answer it had. Reporting per message is what makes a backlog drain
    * visibly rather than arrive as a block.
    */
-  onProgress?: () => void
+  onProgress?: () => void,
+  options: {
+    /**
+     * Settings › Learn from past records. Off: nothing is retrieved, nothing
+     * earlier is sent, and the prompt is exactly what it was before.
+     */
+    learnFromHistory?: boolean;
+    now?: Date;
+    /**
+     * Which message is being read RIGHT NOW, and null once it is settled.
+     *
+     * A message left pending after a failure looks exactly like one in flight
+     * — same status, same row — so without this the screen kept a spinner on a
+     * message nothing was reading, until the next launch or capture tried again.
+     */
+    onReading?: (captureId: string | null) => void;
+  } = {}
 ): Promise<ReadOutcome> {
+  const { learnFromHistory = true, now = new Date(), onReading } = options;
   const waiting = pendingCaptures(db);
   if (waiting.length === 0) return { read: 0, failed: 0, deferred: 0 };
 
@@ -153,26 +179,70 @@ export async function readPending(
   const categories = listCategoriesFlat(db);
   const categoryNames = categories.map((c) => c.name);
 
+  /**
+   * The ledger's memory, indexed ONCE for the whole batch.
+   *
+   * Tens of milliseconds for a full corpus, but it is synchronous work over
+   * every note in a year, so it is named for the stall recorder like any other
+   * job that loops over the ledger. A failure here costs the hint, never the
+   * reading: the message is still read, just without its history.
+   */
+  let history: HistoryIndex | null = null;
+  if (learnFromHistory) {
+    try {
+      history = trackSync('bank:history', () => buildHistoryIndex(bankHistoryCorpus(db, now)));
+    } catch (error) {
+      console.warn('[bank] could not index past records', error);
+    }
+  }
+
   let read = 0;
   let failed = 0;
   let deferred = 0;
 
   for (const capture of waiting) {
-    const outcome = await readOne(
-      key,
-      model,
-      capture.body,
-      fallbackCurrency,
-      accountNames,
-      guidance,
-      categoryNames
-    );
+    // Only records dated before the message: a message read late must not be
+    // steered by what was filed after it arrived.
+    const past = history ? similarRecords(history, capture.body, capture.postedAt.getTime()) : [];
+    onReading?.(capture.id);
+    let outcome: ReadOne;
+    try {
+      outcome = await readOne(
+        key,
+        model,
+        capture.body,
+        fallbackCurrency,
+        accountNames,
+        guidance,
+        categoryNames,
+        past
+      );
+    } finally {
+      onReading?.(null);
+    }
 
     if (outcome.kind === 'read') {
-      const { account: _named, category: _guessed, withdrawal, ...fields } = outcome.fields;
+      const {
+        account: _named,
+        category: _guessed,
+        withdrawal,
+        similarTo,
+        ...fields
+      } = outcome.fields;
+      /**
+       * Linked only at TWO or more, the same threshold the model is given. The
+       * most RECENT one is kept: it carries the label the person uses now.
+       */
+      const cited = citedRecords(past, similarTo);
+      const latest = cited.reduce<PastRecord | null>(
+        (best, r) => (best === null || r.occurredAt > best.occurredAt ? r : best),
+        null
+      );
       markParsed(db, capture.id, {
         ...fields,
         isWithdrawal: withdrawal,
+        similarTransactionId: latest?.id ?? null,
+        similarCount: latest ? cited.length : null,
         // Resolved here rather than at approval, so the row shows the right card
         // and the record inherits its currency and its fees.
         matchedAccountId: matchAccount(outcome.fields.account, accounts)?.id ?? null,
@@ -235,17 +305,18 @@ async function readOne(
   fallbackCurrency: string,
   accountNames: string[],
   guidance: string,
-  categoryNames: string[]
+  categoryNames: string[],
+  past: PastRecord[]
 ): Promise<ReadOne> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const raw = await readBankMessage(
         key,
         model,
-        buildBankPrompt(body, accountNames, guidance, categoryNames),
+        buildBankPrompt(body, accountNames, guidance, categoryNames, past),
         BANK_RESPONSE_SCHEMA
       );
-      return { kind: 'read', fields: parseBankReading(raw, fallbackCurrency) };
+      return { kind: 'read', fields: parseBankReading(raw, fallbackCurrency, past.length) };
     } catch (error) {
       const transient = error instanceof GeminiError && error.transient;
       const message =

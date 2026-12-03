@@ -8,6 +8,7 @@ import {
   checkGeminiKey,
   listModels,
   parseModelList,
+  readBankMessage,
   readReceipt,
   reasonOf,
 } from './gemini';
@@ -160,6 +161,46 @@ describe('listing the models a key can call', () => {
     expect(parsed.map((m) => m.id)).toEqual(['gemini-flash-latest']);
   });
 
+  /**
+   * Taken from a real key's list, December 2026. Every one of the rejected ids
+   * advertises `generateContent` and was in the picker; choosing one broke
+   * receipts, voice, bank messages and Penny together.
+   */
+  it('offers only Gemini models that answer in text', () => {
+    const offered = [
+      'gemini-flash-latest',
+      'gemini-flash-lite-latest',
+      'gemini-pro-latest',
+      'gemini-2.5-flash',
+      'gemini-3.1-flash-lite-preview',
+      'gemini-3.1-pro-preview-customtools',
+      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+      'gemini-4-neon',
+      'gemini-omni-1.2-flash',
+    ];
+    const refused = [
+      'gemini-2.5-flash-preview-tts',
+      'gemini-3.8-flash-lite-tts',
+      'gemini-2.5-flash-image',
+      'gemini-3-pro-image-preview',
+      'gemini-3.1-flash-lite-image',
+      'gemini-nano-banana-2.1',
+      'nano-banana-pro-preview',
+      'gemini-3.5-transcribe',
+      'gemini-robotics-er-2-preview',
+      'gemini-2.5-computer-use-preview-10-2025',
+      'gemma-4-31b-it',
+      'lyria-3.5',
+      'antigravity-preview-latest',
+      'deep-research-preview-04-2026',
+    ];
+    const parsed = parseModelList({
+      models: [...offered, ...refused].map((id) => model(`models/${id}`, ['generateContent'])),
+    });
+    expect(parsed.map((m) => m.id)).toEqual(offered);
+  });
+
   it('strips the models/ prefix, because that is what the endpoint wants', () => {
     const [first] = parseModelList({
       models: [model('models/gemini-2.5-pro', ['generateContent'])],
@@ -170,9 +211,9 @@ describe('listing the models a key can call', () => {
 
   it('falls back to the id when there is no display name', () => {
     const [first] = parseModelList({
-      models: [{ name: 'models/x', supportedGenerationMethods: ['generateContent'] }],
+      models: [{ name: 'models/gemini-x', supportedGenerationMethods: ['generateContent'] }],
     });
-    expect(first.label).toBe('x');
+    expect(first.label).toBe('gemini-x');
   });
 
   it('returns nothing rather than throwing on a shape it does not know', () => {
@@ -410,6 +451,40 @@ describe('reading a receipt end to end', () => {
     await expect(
       readReceipt('key', 'm', IMAGE, 'image/jpeg', { fetchImpl: hang, timeoutMs: 10 })
     ).rejects.toThrow(/Could not reach Gemini/);
+  });
+
+  /**
+   * A bank message has nobody waiting on it, so it waits LONGER than a receipt.
+   *
+   * Measured: identical requests took 2 to 61 seconds. At the old 30s a message
+   * was abandoned while Google was still working on it, retried into the same
+   * queue, abandoned again, and parked until the next launch — four times in a
+   * row for one message on the emulator.
+   */
+  it('lets a bank read run past a minute, and still gives up in the end', async () => {
+    jest.useFakeTimers();
+    try {
+      const hang = jest.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+          })
+      ) as unknown as typeof fetch;
+      let settled = false;
+      const read = readBankMessage('key', 'm', 'prompt', {}, { fetchImpl: hang }).finally(() => {
+        settled = true;
+      });
+      read.catch(() => {});
+
+      await jest.advanceTimersByTimeAsync(65_000);
+      expect(settled).toBe(false);
+
+      await jest.advanceTimersByTimeAsync(30_000);
+      expect(settled).toBe(true);
+      await expect(read).rejects.toThrow(GeminiError);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   /**

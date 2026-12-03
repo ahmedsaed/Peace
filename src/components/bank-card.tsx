@@ -234,6 +234,26 @@ export function BankMessagesCard() {
             </Pressable>
           </View>
 
+          {/* Read by the catch-up (`readPending`), which is the only thing it
+              changes: what goes into the next reading's prompt. */}
+          <View className="mt-4 flex-row items-center gap-3 border-t border-line pt-4">
+            <View className="flex-1">
+              <Text className="text-sm text-ink">Learn from past records</Text>
+              <Text className="text-xs leading-4 text-muted">
+                Shows Gemini your earlier records that look like each new message, and how you
+                filed them, so someone you pay every month lands in the same category. Their
+                amounts, balances and reference numbers are hidden before anything is sent.
+              </Text>
+            </View>
+            <Switch
+              value={settings.bankLearnFromHistory}
+              onValueChange={(next) => update('bankLearnFromHistory', next)}
+              testID="bank-learn-history"
+              accessibilityLabel="Learn from past records"
+              {...switchColors}
+            />
+          </View>
+
           <View className="mt-4">
             <PromptEditor
               label="Your rules"

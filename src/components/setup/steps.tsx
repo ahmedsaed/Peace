@@ -679,7 +679,7 @@ const DISCLOSURE = [
   },
   {
     title: 'Where it goes',
-    body: 'The text of a matching message is sent to Google Gemini, with your own API key, to read the amount and where it was spent. Nothing goes to Merope or anyone else.',
+    body: 'The text of a matching message is sent to Google Gemini, with your own API key, to read the amount and where it was spent — along with a few of your earlier records that look like it, their numbers hidden, so it is filed the way you usually file it. Nothing goes to Merope or anyone else.',
   },
   {
     title: 'How long',

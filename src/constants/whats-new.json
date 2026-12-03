@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.39.0",
+    "notes": [
+      "Bank messages now learn from how you filed the same shop or person before, even when the bank only shows a masked name or a phone number.",
+      "Gemini sees your similar earlier records with their figures hidden. Turn it off under Settings › AI › Bank messages.",
+      "Peace now uses Gemini 4 Hydrogen unless you chose another model. Bank messages are read about four times faster on it."
+    ]
+  },
+  {
     "version": "1.38.4",
     "notes": [
       "A new icon: a pothos leaf on the wallet. It thrives on a little attention, and so does your money."

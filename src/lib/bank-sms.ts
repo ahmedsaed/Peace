@@ -17,6 +17,7 @@
  * de-duplication and the validation are all tested without a phone.
  */
 
+import { pastRecordsPrompt, type PastRecord } from './bank-history';
 import { decimalsFor, roundHalfAwayFromZero } from './money';
 
 /** One notification, exactly as the native side captured it. */
@@ -80,6 +81,14 @@ export type BankReading = {
    * a transfer, and the only one a bank message can describe.
    */
   withdrawal: boolean;
+  /**
+   * Which of the PAST RECORDS shown in the prompt name the same counterparty,
+   * by their 1-based numbers. Empty when none were shown or none matched.
+   *
+   * Range-checked against what was actually shown: a number the prompt never
+   * offered points at nothing, and is dropped rather than trusted.
+   */
+  similarTo: number[];
 };
 
 export const EMPTY_BANK_READING: BankReading = {
@@ -90,6 +99,7 @@ export const EMPTY_BANK_READING: BankReading = {
   account: null,
   category: null,
   withdrawal: false,
+  similarTo: [],
 };
 
 export class BankSmsError extends Error {}
@@ -223,12 +233,17 @@ const FIELD_RULES = [
  * without it. What the user adds is knowledge no code can hold — which card is
  * which, a bank's particular wording — and it goes AFTER the field rules so a
  * specific instruction can qualify a general one, never the other way round.
+ *
+ * `past` is the earlier records this message looks like (`lib/bank-history.ts`).
+ * With none — nothing similar, or Settings › Learn from past records off — the
+ * prompt is exactly what it was before that feature existed, byte for byte.
  */
 export function buildBankPrompt(
   body: string,
   accountNames: string[] = [],
   guidance = '',
-  categoryNames: string[] = []
+  categoryNames: string[] = [],
+  past: PastRecord[] = []
 ): string {
   const accounts = accountNames.length > 0 ? accountNames.join(', ') : 'none';
   const categories = categoryNames.length > 0 ? categoryNames.join(', ') : 'none';
@@ -244,6 +259,7 @@ export function buildBankPrompt(
     '',
     `My accounts: ${accounts}.`,
     `The categories to choose from: ${categories}.`,
+    ...(past.length === 0 ? [] : ['', ...pastRecordsPrompt(past, body)]),
     '',
     'The message:',
     body,
@@ -261,6 +277,7 @@ export const BANK_RESPONSE_SCHEMA = {
     account: { type: 'string', nullable: true },
     category: { type: 'string', nullable: true },
     withdrawal: { type: 'boolean', nullable: true },
+    similar_to: { type: 'array', items: { type: 'integer' } },
   },
 } as const;
 
@@ -279,7 +296,12 @@ function cleanString(value: unknown, max: number): string | null {
  * it over one junk field throws that away. Only a reply that is not an object
  * at all is refused.
  */
-export function parseBankReading(raw: unknown, fallbackCurrency = 'USD'): BankReading {
+export function parseBankReading(
+  raw: unknown,
+  fallbackCurrency = 'USD',
+  /** How many past records the prompt showed — the only numbers `similar_to` may name. */
+  pastShown = 0
+): BankReading {
   if (typeof raw !== 'object' || raw === null) {
     throw new BankSmsError('The model returned something that was not a reading.');
   }
@@ -303,7 +325,26 @@ export function parseBankReading(raw: unknown, fallbackCurrency = 'USD'): BankRe
     // a string, has not said this was a withdrawal — and wrongly calling a
     // purchase a transfer hides it from every spending total there is.
     withdrawal: body.withdrawal === true,
+    similarTo: parseSimilarTo(body.similar_to, pastShown),
   };
+}
+
+/**
+ * The past records the model says are the same counterparty.
+ *
+ * Never throws: this is a hint on top of a reading, and a malformed list must
+ * not cost the amount and direction that came with it. Anything that is not a
+ * whole number naming a record that was actually shown is dropped.
+ */
+function parseSimilarTo(value: unknown, pastShown: number): number[] {
+  if (!Array.isArray(value)) return [];
+  const out: number[] = [];
+  for (const item of value) {
+    if (typeof item !== 'number' || !Number.isInteger(item)) continue;
+    if (item < 1 || item > pastShown || out.includes(item)) continue;
+    out.push(item);
+  }
+  return out;
 }
 
 function parseAmount(value: unknown, currency: string): number | null {
@@ -360,13 +401,37 @@ export function matchAccount<T extends { id: string; name: string }>(
  * subtitle no longer (it is one line and truncates), and gives search more of
  * the wording a person would actually type.
  */
-export function captureNote(capture: { merchant: string | null; body: string }): string {
+export function captureNote(
+  capture: { merchant: string | null; body: string },
+  /**
+   * Earlier records the model said name the same counterparty, and what the
+   * person calls it (`historyLabel`). One line under the merchant says so —
+   * which is what explains a category the message alone could not have given.
+   */
+  like: { count: number; label: string | null } | null = null
+): string {
   const merchant = capture.merchant?.trim();
   const body = capture.body.trim();
   if (!merchant) return body;
+  const heading = like ? `${merchant}\n${likeLine(like, merchant)}` : merchant;
   // Already the whole of it — a one-line alert whose merchant IS the message.
-  if (merchant === body) return merchant;
-  return `${merchant}\n\n${body}`;
+  if (merchant === body) return heading;
+  return `${heading}\n\n${body}`;
+}
+
+/**
+ * "Like 4 earlier records: Mum".
+ *
+ * Only under a merchant line, never instead of one: the first line of a note
+ * is the label people read in the list and rename, and the next message's
+ * hint is read back off it — so it must stay the counterparty, not this.
+ * The label is left off when it would only repeat the merchant above it.
+ */
+function likeLine(like: { count: number; label: string | null }, merchant: string): string {
+  const head = `Like ${like.count} earlier records`;
+  const label = like.label?.trim();
+  if (!label || label.toLowerCase() === merchant.toLowerCase()) return head;
+  return `${head}: ${label}`;
 }
 
 export function isUsableReading(reading: BankReading): boolean {

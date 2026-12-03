@@ -1,0 +1,133 @@
+/**
+ * What a bank message becomes: the ONE answer, for every way of saving it.
+ *
+ * There are two ways to turn a message into a record — open it and press Save,
+ * or long-press it and choose "Add it" — and they used to be two separate
+ * pieces of code. They drifted exactly as two copies do: Add it never learnt
+ * that a message has a category (so the category learnt from past records was
+ * thrown away on the quickest path), wrote only the shop's name as the note,
+ * filed an ATM withdrawal as spending (counting the cash twice), and wrote a
+ * "USD 50" message on a pound card as fifty pounds.
+ *
+ * Now the record screen OPENS with this draft and Add it SAVES this draft,
+ * through the same repository writers, so a rule added here reaches both.
+ *
+ * Pure: the database lookups it needs are handed in.
+ */
+
+import { captureNote } from './bank-sms';
+
+/** The fields of a capture the draft reads. */
+export type DraftCapture = {
+  body: string;
+  sender: string;
+  merchant: string | null;
+  amountMinor: number | null;
+  currency: string | null;
+  direction: 'out' | 'in' | null;
+  isWithdrawal: boolean;
+  matchedAccountId: string | null;
+  matchedCategoryId: string | null;
+  postedAt: Date;
+};
+
+export type DraftAccount = { id: string; type: string; currency: string };
+
+export type CaptureDraft = {
+  /** A withdrawal is a TRANSFER into cash, never spending. Null when unread. */
+  type: 'expense' | 'income' | 'transfer' | null;
+  accountId: string | null;
+  /** Where cash out of a machine lands. Null when the ledger has no cash account. */
+  toAccountId: string | null;
+  categoryId: string | null;
+  /** Positive minor units in `currency`, or null when no amount was read. */
+  amountMinor: number | null;
+  currency: string;
+  /**
+   * The message named a currency the account is not held in: a card purchase
+   * made abroad, which needs the bank's rate and the card's commission.
+   */
+  abroad: string | null;
+  note: string;
+  /** When the notification arrived — never a date read out of the text. */
+  occurredAt: Date;
+};
+
+export function captureDraft(
+  capture: DraftCapture,
+  ctx: {
+    accounts: DraftAccount[];
+    defaultAccountId: string | null;
+    /** Earlier records the model said were the same counterparty, if any. */
+    like: { count: number; label: string | null } | null;
+  }
+): CaptureDraft {
+  const { accounts } = ctx;
+  // The card the message named; else the preferred account if it still exists;
+  // else the first. A deleted default must not leave the draft with nothing.
+  const account =
+    accounts.find((a) => a.id === capture.matchedAccountId) ??
+    accounts.find((a) => a.id === ctx.defaultAccountId) ??
+    accounts[0] ??
+    null;
+
+  const type = capture.isWithdrawal
+    ? 'transfer'
+    : capture.direction === 'in'
+      ? 'income'
+      : capture.direction === 'out'
+        ? 'expense'
+        : null;
+
+  // Cash out of a machine lands in cash: right nearly always, one tap to change.
+  const cash = capture.isWithdrawal
+    ? accounts.find((a) => a.type === 'cash' && a.id !== account?.id)
+    : undefined;
+
+  const accountCurrency = account?.currency ?? null;
+  const abroad =
+    capture.currency && accountCurrency && capture.currency !== accountCurrency
+      ? capture.currency
+      : null;
+
+  return {
+    type,
+    accountId: account?.id ?? null,
+    toAccountId: cash?.id ?? null,
+    // A transfer has no category; anything else keeps the one the model chose.
+    categoryId: type === 'transfer' ? null : capture.matchedCategoryId,
+    amountMinor: capture.amountMinor,
+    // In the currency the MESSAGE named — scaling "USD 50.00" by the account's
+    // decimals is how fifty dollars becomes fifty pounds.
+    currency: capture.currency ?? accountCurrency ?? '',
+    abroad,
+    note: captureNote(capture, ctx.like),
+    occurredAt: capture.postedAt,
+  };
+}
+
+/**
+ * Why a draft cannot be written without a person, or null when it can.
+ *
+ * "Add it" writes only what needs no decision. Each reason is something the
+ * record screen asks for — an amount, an exchange rate, where the cash went —
+ * so the answer is to open it there with the same draft, never to guess.
+ */
+export function needsAPerson(
+  draft: CaptureDraft,
+  accounts: DraftAccount[],
+  homeCurrency: string
+): string | null {
+  if (draft.amountMinor === null || draft.type === null) return 'nothing to write yet';
+  const account = accounts.find((a) => a.id === draft.accountId);
+  if (!account) return 'no account';
+  if (draft.abroad) return 'spent abroad: needs the rate';
+  const home = homeCurrency.toUpperCase();
+  if (account.currency.toUpperCase() !== home) return 'foreign account: needs the rate';
+  if (draft.type === 'transfer') {
+    const to = accounts.find((a) => a.id === draft.toAccountId);
+    if (!to) return 'no cash account to move it to';
+    if (to.currency.toUpperCase() !== home) return 'foreign cash account: needs the rate';
+  }
+  return null;
+}

@@ -88,6 +88,7 @@ export default function SettingsIndex() {
         homeCurrency: s.homeCurrency,
         geminiModel: s.geminiModel,
         guidance: s.bankGuidance,
+        learnFromHistory: s.bankLearnFromHistory,
         aiEnabled: true,
       });
     }

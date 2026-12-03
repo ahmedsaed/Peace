@@ -7,7 +7,7 @@
 
 # Peace — Privacy Policy
 
-**Effective 19 October 2026** · Peace is made by Merope ([merope.dev](https://merope.dev)).
+**Effective 3 December 2026** · Peace is made by Merope ([merope.dev](https://merope.dev)).
 
 ## The short version
 
@@ -33,7 +33,13 @@ If you add your own **Gemini API key** in Settings, Peace can:
   phone as soon as it has been sent** — Peace never keeps a recording. What comes back is shown to
   you to check before anything is saved or sent to Penny.
 - **Read a bank message** (see *Bank notifications* below): the message's text, the names of your
-  accounts and categories, and any reading rules you wrote are sent to Gemini.
+  accounts and categories, and any reading rules you wrote are sent to Gemini. While *Learn from
+  past records* is on (it is by default), up to five of your earlier records whose notes look like
+  the new message go with it — each note's text and the category, account and kind it is filed
+  under — so a payee you pay often is filed the way you usually file them. Every number in those
+  notes (amounts, balances, reference numbers) is replaced with `#` on your phone first, unless the
+  same number is in the new message too, which is being sent anyway. Turn it off in Settings › AI › Bank
+  messages and nothing earlier is sent.
 - **Answer questions with Penny**, the assistant, which is a separate switch in Settings: your
   question, the conversation so far, files you attach to it, and the parts of your ledger Penny
   looks up to answer (amounts, dates, notes, and the names of accounts, categories and tags) are

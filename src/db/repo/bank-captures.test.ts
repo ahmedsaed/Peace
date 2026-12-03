@@ -4,8 +4,11 @@
 import { createTestDb } from '../../test/db';
 import { augustNoon as at } from '../../test/dates';
 import { createAccount } from './accounts';
-import { createRecord } from './transactions';
+import { setBalanceToday } from './adjust';
+import { createCategory } from './categories';
+import { createRecord, createTransfer, deleteRecord } from './transactions';
 import {
+  bankHistoryCorpus,
   dismissCapture,
   forgetHandled,
   getCapture,
@@ -15,6 +18,7 @@ import {
   pendingCaptures,
   recordCaptures,
   reviewableCaptures,
+  similarSource,
 } from './bank-captures';
 
 const incoming = (key: string, day = 1, over: Record<string, unknown> = {}) => ({
@@ -220,5 +224,156 @@ describe('forgetting what has been dealt with', () => {
 
     expect(forgetHandled(db, new Date(2026, 7, 25), 30)).toBe(0);
     expect(getCapture(db, row.id)).toBeDefined();
+  });
+});
+
+/**
+ * THE LEDGER'S MEMORY of bank messages: what `lib/bank-history.ts` searches.
+ * Every note here is invented.
+ */
+describe('the past records a new message is compared with', () => {
+  const ledger = () => {
+    const { db } = createTestDb();
+    createAccount(db, { id: 'bank', name: 'Bank', currency: 'EGP' });
+    createAccount(db, { id: 'cash', name: 'Cash', currency: 'EGP' });
+    createCategory(db, { id: 'coffee', name: 'Coffee', kind: 'expense' });
+    createCategory(db, { id: 'salary', name: 'Salary', kind: 'income' });
+    return db;
+  };
+
+  it('hands back each note with how it is filed now', () => {
+    const db = ledger();
+    createRecord(db, {
+      type: 'expense',
+      accountId: 'bank',
+      categoryId: 'coffee',
+      amountMinor: 8_500,
+      note: 'CREME\n\nPurchase at CREME',
+      occurredAt: at(3),
+    });
+    createRecord(db, {
+      type: 'income',
+      accountId: 'bank',
+      categoryId: 'salary',
+      amountMinor: 900_000,
+      note: 'Salary credited',
+      occurredAt: at(4),
+    });
+
+    expect(bankHistoryCorpus(db, at(20))).toEqual([
+      expect.objectContaining({ note: 'Salary credited', kind: 'income', category: 'Salary', account: 'Bank' }),
+      expect.objectContaining({
+        note: 'CREME\n\nPurchase at CREME',
+        kind: 'expense',
+        category: 'Coffee',
+        account: 'Bank',
+        occurredAt: at(3).getTime(),
+      }),
+    ]);
+  });
+
+  /**
+   * A REFUND IS POSITIVE AND STILL AN EXPENSE. Its side comes from
+   * `ledgerSide`, never the sign, or the model would be told a returned
+   * purchase was filed as income.
+   */
+  it('reads a refund as the expense it is', () => {
+    const db = ledger();
+    createRecord(db, {
+      type: 'expense',
+      isRefund: true,
+      accountId: 'bank',
+      categoryId: 'coffee',
+      amountMinor: 8_500,
+      note: 'Refund from CREME',
+      occurredAt: at(3),
+    });
+
+    expect(bankHistoryCorpus(db, at(20))[0].kind).toBe('expense');
+  });
+
+  /**
+   * Cash out of a machine is a transfer, and the leg the money LEFT is what a
+   * bank message describes. The other leg carries the same note and would
+   * only offer the model the same record twice.
+   */
+  it('keeps the outgoing leg of a transfer and not the incoming one', () => {
+    const db = ledger();
+    const { out } = createTransfer(db, {
+      fromAccountId: 'bank',
+      toAccountId: 'cash',
+      amountMinor: 200_000,
+      note: 'ATM withdrawal EGP 2000',
+      occurredAt: at(5),
+    });
+
+    const corpus = bankHistoryCorpus(db, at(20));
+    expect(corpus).toHaveLength(1);
+    expect(corpus[0]).toMatchObject({ id: out.id, kind: 'transfer', category: null, account: 'Bank' });
+  });
+
+  it('leaves out records with no note, and corrections', () => {
+    const db = ledger();
+    createRecord(db, { type: 'expense', accountId: 'bank', amountMinor: 100, occurredAt: at(3) });
+    createRecord(db, { type: 'expense', accountId: 'bank', amountMinor: 100, note: '   ', occurredAt: at(3) });
+    setBalanceToday(db, 'bank', 5_000);
+
+    expect(bankHistoryCorpus(db, new Date())).toEqual([]);
+  });
+
+  it('reaches back a year, newest first, and no further than its cap', () => {
+    const db = ledger();
+    const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12);
+    createRecord(db, { type: 'expense', accountId: 'bank', amountMinor: 1, note: 'old', occurredAt: day(2025, 7, 1) });
+    createRecord(db, { type: 'expense', accountId: 'bank', amountMinor: 1, note: 'a', occurredAt: day(2026, 7, 1) });
+    createRecord(db, { type: 'expense', accountId: 'bank', amountMinor: 1, note: 'b', occurredAt: day(2026, 8, 1) });
+
+    const now = day(2026, 8, 20);
+    expect(bankHistoryCorpus(db, now).map((r) => r.note)).toEqual(['b', 'a']);
+    expect(bankHistoryCorpus(db, now, 1).map((r) => r.note)).toEqual(['b']);
+  });
+});
+
+describe('the earlier record a message was linked to', () => {
+  it('is stored with how many were cited', () => {
+    const { db } = createTestDb();
+    createAccount(db, { id: 'bank', name: 'Bank', currency: 'EGP' });
+    const earlier = createRecord(db, {
+      type: 'expense',
+      accountId: 'bank',
+      amountMinor: 100,
+      note: 'Mum\n\nInstant transfer',
+      occurredAt: at(1),
+    });
+    recordCaptures(db, [incoming('a', 2)]);
+    const [row] = pendingCaptures(db);
+    markParsed(db, row.id, { ...PARSED, similarTransactionId: earlier.id, similarCount: 3 });
+
+    expect(getCapture(db, row.id)).toMatchObject({ similarTransactionId: earlier.id, similarCount: 3 });
+    expect(similarSource(db, earlier.id)).toEqual({ note: 'Mum\n\nInstant transfer', category: null });
+  });
+
+  /**
+   * DELETING THE OLD RECORD MUST NOT BE REFUSED. drizzle-kit drops `ON DELETE`
+   * from a column it adds, so the migration says SET NULL by hand — without it
+   * the foreign key would block deleting any record a message had cited.
+   */
+  it('lets go when that record is deleted', () => {
+    const { db } = createTestDb();
+    createAccount(db, { id: 'bank', name: 'Bank', currency: 'EGP' });
+    const earlier = createRecord(db, {
+      type: 'expense',
+      accountId: 'bank',
+      amountMinor: 100,
+      note: 'Mum',
+      occurredAt: at(1),
+    });
+    recordCaptures(db, [incoming('a', 2)]);
+    const [row] = pendingCaptures(db);
+    markParsed(db, row.id, { ...PARSED, similarTransactionId: earlier.id, similarCount: 2 });
+
+    deleteRecord(db, earlier.id);
+
+    expect(getCapture(db, row.id)?.similarTransactionId).toBeNull();
   });
 });

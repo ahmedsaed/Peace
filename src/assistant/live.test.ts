@@ -26,10 +26,12 @@ import type { ChatAttachment } from './attachments';
 import { ask, decide, run, type Deps, type ModelMeta, type ToolsMeta } from './engine';
 import { callsOf, chatStepStreaming, type Content } from './gemini-chat';
 import { buildLedger, NOW, type Ledger } from './test-ledger';
+import { SETTING_DEFAULTS } from '../lib/settings';
 
 const keyFile = process.env.PEACE_GEMINI_KEY_FILE;
 const key = keyFile && fs.existsSync(keyFile) ? fs.readFileSync(keyFile, 'utf8').trim() : '';
-const model = process.env.PEACE_GEMINI_MODEL ?? 'gemini-flash-latest';
+// The model that SHIPS, unless told otherwise — a live run proves the default.
+const model = process.env.PEACE_GEMINI_MODEL ?? SETTING_DEFAULTS.assistantModel;
 const live = key ? describe : describe.skip;
 
 jest.setTimeout(240_000);
