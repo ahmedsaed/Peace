@@ -62,7 +62,8 @@ can become records.
   opens; they are never sent anywhere. With an empty sender list, nothing is read at all.
 - A message from a listed sender is stored on your phone. If you have added a Gemini key and *Use
   AI* is on, it is also sent to Gemini to be read as described above, including messages that were
-  already waiting when you added the key. Otherwise it is sent nowhere and waits for you to fill in.
+  already waiting when you added the key. This happens while Peace is open, unless you turn on *Read in
+  the background* (off unless you do), which also sends messages as they arrive while Peace is closed. Otherwise it is sent nowhere and waits for you to fill in.
 - Once you save or dismiss a message, its text is deleted from Peace's list. A record you save keeps
   whatever you leave in its note.
 - Notifications from other apps are ignored.

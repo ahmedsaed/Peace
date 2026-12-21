@@ -65,6 +65,10 @@ class NotificationCaptureService : NotificationListenerService() {
       packageName = sbn.packageName,
       postedAt = sbn.postTime,
     )
+
+    // On disk first, so nothing below can lose it. Only a message nobody has
+    // named a bank for would be wasted work, and it is thrown away unread.
+    if (store.isBackgroundRead()) BankReadWorker.enqueue(applicationContext)
   }
 
   /**

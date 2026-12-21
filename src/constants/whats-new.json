@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.43.0",
+    "notes": [
+      "Bank messages can be read while Peace is closed, so they are ready to approve when you open it. Turn it on under Settings › AI › Bank messages › Read in the background."
+    ]
+  },
+  {
     "version": "1.42.1",
     "notes": [
       "The text of a bank message is now deleted as soon as you save or dismiss it. Before, Peace kept it for up to a month."

@@ -7,6 +7,7 @@ import { drainCaptures, isCapturing, readPending } from '@/db/bank-inbox';
 import { db } from '@/db/client';
 import { pendingCaptures, reviewableCaptures, untriedCaptures } from '@/db/repo/bank-captures';
 import type { BankCapture } from '@/db/schema';
+import { useAi } from '@/state/ai';
 import { useSetting } from '@/state/settings';
 import { track } from '@/state/stalls';
 
@@ -106,6 +107,9 @@ export function BankCatchUp(): null {
 /** Module-level so a foreground event during a read cannot start a second one. */
 let running = false;
 
+/** The run in progress and any that follow it, for a caller that must wait. */
+let current: Promise<void> = Promise.resolve();
+
 /**
  * A catch-up asked for WHILE one was running, kept rather than dropped.
  *
@@ -176,13 +180,20 @@ export async function retryBankMessage(input: BankCatchUpInput, captureId: strin
 }
 
 /** `only` limits the reading to those messages; without it, everything not tried yet. */
-export async function runBankCatchUp(input: BankCatchUpInput, only?: string[]): Promise<void> {
+export function runBankCatchUp(input: BankCatchUpInput, only?: string[]): Promise<void> {
   if (running) {
     again = input;
     lineUpArrivals(input);
-    return;
+    // Settles once the pass just asked for is done too. Android may stop the
+    // process the moment a background reading says it has finished.
+    return current;
   }
   running = true;
+  current = catchUp(input, only);
+  return current;
+}
+
+async function catchUp(input: BankCatchUpInput, only?: string[]): Promise<void> {
   try {
     // Asked every time rather than cached: the user can switch capture off in
     // Settings between one call and the next.
@@ -245,19 +256,19 @@ export async function runBankCatchUp(input: BankCatchUpInput, only?: string[]): 
     // about the app should change because this failed.
     console.warn('[bank] catch-up failed', error);
   } finally {
-    running = false;
     useBankInbox.setState({ readingId: null });
     if (again) {
       // The queue is left standing: the next pass announces its own, and clearing
       // it here would flash the read button between the two.
       const next = again;
       again = null;
-      void runBankCatchUp(next);
+      await catchUp(next);
     } else if (retryIds.length > 0) {
       const ids = retryIds;
       retryIds = [];
-      void runBankCatchUp(input, ids);
+      await catchUp(input, ids);
     } else {
+      running = false;
       useBankInbox.setState({ queuedIds: [] });
     }
   }
@@ -270,6 +281,19 @@ export function useBankCatchUp(): void {
   const guidance = useSetting('bankGuidance');
   const learnFromHistory = useSetting('bankLearnFromHistory');
   const aiEnabled = useSetting('aiEnabled');
+  const backgroundRead = useSetting('bankBackgroundRead');
+  const { bank: reads, hasKey } = useAi();
+
+  // The service reads this with no JavaScript running, so it needs its own copy.
+  // Without a key or with AI off there is nothing to wake the phone for.
+  useEffect(() => {
+    if (hasKey === null) return;
+    try {
+      NotificationListener.setBackgroundRead(backgroundRead && reads);
+    } catch (error) {
+      console.warn('[bank] could not set background reading', error);
+    }
+  }, [backgroundRead, reads, hasKey]);
 
   // Read through a ref inside the listener so the subscription is created once
   // rather than rebuilt whenever a setting changes. Written in an effect, never
@@ -310,7 +334,11 @@ export function useBankCatchUp(): void {
      */
     let capture: { remove: () => void } | null = null;
     try {
-      capture = NotificationListener.addListener('onCapture', () => void attempt());
+      capture = NotificationListener.addListener('onCapture', () => {
+        // Behind another app this is background reading, which has its own
+        // switch and its own job. Coming back to the app reads the rest.
+        if (AppState.currentState === 'active') void attempt();
+      });
     } catch (error) {
       console.warn('[bank] could not listen for captures', error);
     }

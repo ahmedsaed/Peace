@@ -26,6 +26,8 @@ declare class NotificationListenerModule extends NativeModule<NotificationListen
   /** Whether Peace should be capturing — separate from Android's permission. */
   isEnabled(): boolean;
   setEnabled(enabled: boolean): void;
+  /** Read captures while the app is closed: the native copy of `bankBackgroundRead`. */
+  setBackgroundRead(enabled: boolean): void;
   /** How many captures are waiting, without consuming them. */
   pendingCount(): number;
   /**

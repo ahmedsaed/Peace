@@ -108,6 +108,12 @@ class NotificationListenerModule : Module() {
 
     Function("setEnabled") { enabled: Boolean -> store.setEnabled(enabled) }
 
+    /**
+     * Read captures while the app is closed. A copy of the setting, kept here
+     * because the service decides with no JavaScript running to ask.
+     */
+    Function("setBackgroundRead") { enabled: Boolean -> store.setBackgroundRead(enabled) }
+
     /** Waiting to be read, for a screen that wants to say so. */
     Function("pendingCount") { store.pendingCount() }
 
