@@ -62,6 +62,49 @@ describe('recording what was captured', () => {
     expect(pendingCaptures(db)).toHaveLength(1);
   });
 
+  describe('two payments worded exactly alike', () => {
+    const noon = at(1).getTime();
+    const HOUR = 3_600_000;
+
+    it('offers both when they arrived at different times, handled or not', () => {
+      const { db } = createTestDb();
+      recordCaptures(db, [incoming('a', 1, { messageAt: noon })]);
+      dismissCapture(db, pendingCaptures(db)[0].id);
+
+      const second = incoming('a', 1, { messageAt: noon + HOUR });
+      expect(recordCaptures(db, [second])).toBe(1);
+      expect(pendingCaptures(db)).toHaveLength(1);
+    });
+
+    it('offers both when they arrive in one batch', () => {
+      const { db } = createTestDb();
+      const pair = [noon, noon + HOUR].map((messageAt) => incoming('a', 1, { messageAt }));
+      expect(recordCaptures(db, pair)).toBe(2);
+    });
+
+    it('ignores the same message posted again later', () => {
+      const { db } = createTestDb();
+      recordCaptures(db, [incoming('a', 1, { messageAt: noon })]);
+      expect(recordCaptures(db, [incoming('a', 5, { messageAt: noon })])).toBe(0);
+    });
+
+    /** Rows from before 1.43.1 are keyed by words alone. */
+    it('does not offer an old message again after the update, but does offer a new one', () => {
+      const { db } = createTestDb();
+      recordCaptures(db, [incoming('a')]);
+      dismissCapture(db, pendingCaptures(db)[0].id);
+
+      expect(recordCaptures(db, [incoming('a', 2, { messageAt: noon - 2_000 })])).toBe(0);
+      expect(recordCaptures(db, [incoming('a', 2, { messageAt: noon + HOUR })])).toBe(1);
+    });
+
+    it('goes by the words when a message comes without a time', () => {
+      const { db } = createTestDb();
+      recordCaptures(db, [incoming('a', 1, { messageAt: noon })]);
+      expect(recordCaptures(db, [incoming('a', 2)])).toBe(0);
+    });
+  });
+
   /**
    * The native drain is DESTRUCTIVE — read and clear in one step — so one
    * repeat in a batch must not throw away the rest of it.

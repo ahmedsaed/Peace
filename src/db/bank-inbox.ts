@@ -84,6 +84,7 @@ export function drainCaptures(senders: string[]): number {
       sender: capture.sender,
       body: capture.body,
       postedAt: new Date(capture.postedAt),
+      messageAt: capture.messageAt,
     }))
   );
 }

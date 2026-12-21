@@ -6,7 +6,7 @@
  * orchestration in `db/bank-inbox.ts` — this file only stores and retrieves.
  */
 
-import { and, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, like, ne, sql } from 'drizzle-orm';
 import { type BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 
 import type { PastRecord } from '../../lib/bank-history';
@@ -18,11 +18,42 @@ import { ledgerSide } from './predicates';
 type Db = BaseSQLiteDatabase<'sync', unknown, typeof schema>;
 
 export type IncomingCapture = {
+  /** Sender and words, hashed (`captureKey` in `lib/bank-sms.ts`). */
   captureKey: string;
   sender: string;
   body: string;
   postedAt: Date;
+  /** The message's own time, when the messaging app gives one. */
+  messageAt?: number;
 };
+
+/** The words, then the time: the same payment twice is two messages. */
+const storedKey = ({ captureKey, messageAt }: IncomingCapture) =>
+  messageAt ? `${captureKey}-${messageAt}` : captureKey;
+
+/** How far a messaging app's clock may run ahead of the notification's. */
+const CLOCK_SLACK_MS = 60_000;
+
+/**
+ * Is this a message we already have, stored under the other kind of key?
+ *
+ * WITH a time, against a row that has none: rows from before 1.43.1 are keyed by
+ * words alone, and an update must not offer those again. Such a row was posted
+ * when its message arrived, so anything dated later is a new one.
+ *
+ * WITHOUT a time there are only the words to go by, so any row with the same
+ * ones counts.
+ */
+function knownByWords(db: Db, capture: IncomingCapture): boolean {
+  const { captureKey: words, messageAt } = capture;
+  const match = messageAt
+    ? and(
+        eq(bankCaptures.captureKey, words),
+        gte(bankCaptures.postedAt, new Date(messageAt - CLOCK_SLACK_MS))
+      )
+    : like(bankCaptures.captureKey, `${words}-%`);
+  return db.select({ id: bankCaptures.id }).from(bankCaptures).where(match).get() !== undefined;
+}
 
 /**
  * Record messages that have just been drained off the native store.
@@ -37,15 +68,16 @@ export type IncomingCapture = {
  * counting the ones it skipped.
  */
 export function recordCaptures(db: Db, incoming: IncomingCapture[]): number {
-  if (incoming.length === 0) return 0;
+  const fresh = incoming.filter((capture) => !knownByWords(db, capture));
+  if (fresh.length === 0) return 0;
 
   const before = countCaptures(db);
 
   db.insert(bankCaptures)
     .values(
-      incoming.map((capture) => ({
+      fresh.map((capture) => ({
         id: newId(),
-        captureKey: capture.captureKey,
+        captureKey: storedKey(capture),
         sender: capture.sender,
         body: capture.body,
         postedAt: capture.postedAt,

@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.43.1",
+    "notes": [
+      "Paying the same amount at the same shop twice now gives you two bank messages to approve, even when the bank words them exactly alike. Messages that arrive together are no longer missed either."
+    ]
+  },
+  {
     "version": "1.43.0",
     "notes": [
       "Bank messages can be read while Peace is closed, so they are ready to approve when you open it. Turn it on under Settings › AI › Bank messages › Read in the background."

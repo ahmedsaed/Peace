@@ -28,6 +28,12 @@ export type Capture = {
   packageName: string;
   /** Epoch ms, from Android. */
   postedAt: number;
+  /**
+   * The time the messaging app gave the message itself. Unlike `postedAt` it
+   * stays the same when the conversation is posted again. Absent when the app
+   * gives none.
+   */
+  messageAt?: number;
 };
 
 /** What a bank message turned out to say. Every field may be absent. */
@@ -124,13 +130,12 @@ export function matchesSender(sender: string, allowed: string[]): boolean {
 }
 
 /**
- * A stable identity for a captured message.
+ * A stable key for the WORDS of a captured message: sender plus body.
  *
- * The native store de-duplicates within itself, but a message can be captured
- * again AFTER a drain — a messaging app re-posts a whole conversation when the
- * next message arrives — so the same text can come back an hour later and be
- * offered a second time. Sender plus body is the identity; the posted time is
- * NOT, because a re-post carries a new one for the same words.
+ * Not the whole identity. Two payments can be worded exactly alike, so
+ * `recordCaptures` adds the message's own time where there is one. The posted
+ * time never counts: a messaging app re-posts a whole conversation when the
+ * next message arrives, with a new posted time for the same message.
  *
  * FNV-1a, in JavaScript, because this must be synchronous and deterministic.
  * It is not a security hash and does not need to be: the cost of a collision is
@@ -170,6 +175,7 @@ export function parseCaptures(json: string): Capture[] {
     const sender = typeof entry.sender === 'string' ? entry.sender.trim() : '';
     const body = typeof entry.body === 'string' ? entry.body.trim() : '';
     const postedAt = Number(entry.postedAt);
+    const messageAt = Number(entry.messageAt);
     if (sender === '' || body === '' || !Number.isFinite(postedAt)) continue;
 
     out.push({
@@ -177,6 +183,7 @@ export function parseCaptures(json: string): Capture[] {
       body,
       packageName: typeof entry.packageName === 'string' ? entry.packageName : '',
       postedAt,
+      ...(messageAt > 0 ? { messageAt } : {}),
     });
   }
   return out;
