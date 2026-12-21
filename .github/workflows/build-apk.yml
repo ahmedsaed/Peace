@@ -52,6 +52,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      # Expo's template gives Gradle 2 GB, which only just fits a build that
+      # finds its cache. GitHub drops a cache unused for a week, and from cold
+      # the same build runs out of memory in R8. The runner has 16 GB.
+      GRADLE_JVMARGS: -Xmx4g -XX:MaxMetaspaceSize=1g
       # Read by app.config.js. An unknown value throws there, so a typo in a
       # caller fails the prebuild instead of quietly building the oss app.
       PEACE_FLAVOR: ${{ inputs.flavor }}
@@ -162,7 +166,7 @@ jobs:
         # and x86_64 is what the emulator runs, and building one roughly quarters
         # the C++ compile time versus building all four.
         if: ${{ inputs.flavor != 'play' }}
-        run: ./gradlew app:assembleRelease -x lint -x test -PreactNativeArchitectures=${{ inputs.abi }}
+        run: ./gradlew "-Dorg.gradle.jvmargs=$GRADLE_JVMARGS" app:assembleRelease -x lint -x test -PreactNativeArchitectures=${{ inputs.abi }}
 
       # Every ABI Play serves, in one bundle: Play splits it per device, so the
       # size cost is ours and never a user's. 32-bit ARM stays in because cheap
@@ -176,7 +180,7 @@ jobs:
           ORG_GRADLE_PROJECT_PEACE_KEY_ALIAS: ${{ secrets.PEACE_KEY_ALIAS }}
           ORG_GRADLE_PROJECT_PEACE_KEY_PASSWORD: ${{ secrets.PEACE_KEY_PASSWORD }}
         working-directory: android
-        run: ./gradlew app:bundleRelease -x lint -x test -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+        run: ./gradlew "-Dorg.gradle.jvmargs=$GRADLE_JVMARGS" app:bundleRelease -x lint -x test -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
 
       # Every permission the release requests is one somebody approved. Most
       # arrive from libraries — ShortcutBadger alone brought twenty launcher
