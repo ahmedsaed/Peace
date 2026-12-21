@@ -63,6 +63,8 @@ can become records.
 - A message from a listed sender is stored on your phone. If you have added a Gemini key and *Use
   AI* is on, it is also sent to Gemini to be read as described above, including messages that were
   already waiting when you added the key. Otherwise it is sent nowhere and waits for you to fill in.
+- Once you save or dismiss a message, its text is deleted from Peace's list. A record you save keeps
+  whatever you leave in its note.
 - Notifications from other apps are ignored.
 
 You can withdraw notification access at any time in Android's settings.

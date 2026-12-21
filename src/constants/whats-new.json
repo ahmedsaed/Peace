@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.42.1",
+    "notes": [
+      "The text of a bank message is now deleted as soon as you save or dismiss it. Before, Peace kept it for up to a month."
+    ]
+  },
+  {
     "version": "1.42.0",
     "notes": [
       "Bank messages now work without AI. Turn them on under Settings › AI › Bank messages, name your bank, and each alert waits in Records for you to fill in. Add a Gemini key whenever you want them read for you."
