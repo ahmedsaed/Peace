@@ -679,7 +679,7 @@ const DISCLOSURE = [
   },
   {
     title: 'Where it goes',
-    body: 'The text of a matching message is sent to Google Gemini, with your own API key, to read the amount and where it was spent — along with a few of your earlier records that look like it, their numbers hidden, so it is filed the way you usually file it. Nothing goes to Merope or anyone else.',
+    body: 'Without AI, nowhere: it waits on this phone for you to fill in. If you add your own Gemini key and leave Use AI on, the text of a matching message is sent to Google Gemini to read the amount and where it was spent — along with a few of your earlier records that look like it, their numbers hidden, so it is filed the way you usually file it. Nothing goes to Merope or anyone else.',
   },
   {
     title: 'How long',
@@ -793,7 +793,7 @@ export function BankStep({ eyebrow, onDone, onSkip }: StepProps) {
       </View>
 
       <Text className="mb-2 mt-6 text-[11px] uppercase tracking-widest text-muted">
-        Banks to read
+        Your banks
       </Text>
       {senders.length > 0 ? (
         <View className="mb-2 flex-row flex-wrap gap-2" testID="setup-bank-senders">
@@ -846,7 +846,8 @@ export function BankStep({ eyebrow, onDone, onSkip }: StepProps) {
         <Note>Android opens its notification access page. Find Peace there and switch it on.</Note>
       )}
       {hasKey === false ? (
-        <Note>Messages wait, unread, until there is an AI key to read them with.</Note>
+        <Note>No AI key is needed: messages wait in Records for you to fill in. Add a key later to have
+          them read for you, including any still waiting.</Note>
       ) : null}
     </StepFrame>
   );

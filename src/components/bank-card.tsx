@@ -8,6 +8,10 @@
  * like Penny's and the receipts card: switch beside the sentence, options
  * below it, nothing below it while it is off.
  *
+ * CAPTURING NEEDS NO AI. Without a key, or with Use AI off, messages still
+ * arrive and wait in Records to be filled in by hand; only what shapes a
+ * READING — rules, history, rates — is hidden then.
+ *
  * THE SENDER LIST STARTS EMPTY AND THAT IS LOAD-BEARING. An empty list reads
  * nothing rather than everything — otherwise granting notification access would
  * send every text message the user receives to Google.
@@ -132,11 +136,10 @@ export function BankMessagesCard() {
    * there is no second way in. That step turns capture on itself once access
    * is granted, and this card re-reads both on the way back.
    */
-  // And only while reading can happen at all — a key and Use AI. Without
-  // them the switch is off and muted; Android's access and the capture flag
-  // are left exactly as they are, so nothing needs redoing once a key exists.
-  const ai = useAi();
-  const on = permitted && capturing && ai.bank;
+  // NOT gated on AI. It once was, and showed "off", greyed out, over an app
+  // still capturing: a switch that was wrong and could not be put right.
+  const { bank: reads } = useAi();
+  const on = permitted && capturing;
   const toggle = (next: boolean) => {
     if (next && !permitted) {
       router.push('/setup?step=bank');
@@ -155,21 +158,21 @@ export function BankMessagesCard() {
       <View className="flex-row items-center gap-3">
         <View className="flex-1">
           <Text className="text-[15px] leading-6 text-ink">
-            Peace reads the payment alerts your bank posts and offers each one as a record to approve.
+            Peace collects the payment alerts your bank posts and offers each one as a record to
+            {reads ? ' approve' : ' fill in'}.
             Only from the banks you name below — never your inbox.
           </Text>
         </View>
         <Switch
           value={on}
           onValueChange={toggle}
-          disabled={!ai.ready}
           testID="bank-enabled"
-          accessibilityLabel="Read bank messages"
+          accessibilityLabel="Collect bank messages"
           {...switchColors}
         />
       </View>
 
-      {!on && !ai.ready ? null : !on ? (
+      {!on ? (
         <Text className="mt-3 text-xs leading-5 text-muted" testID="bank-off">
           {permitted
             ? 'Off: nothing is captured. Notification access is still allowed in Android — turn it off there if you will not use this again.'
@@ -177,11 +180,11 @@ export function BankMessagesCard() {
         </Text>
       ) : (
         <View className="mt-4 border-t border-line pt-4">
-          <Text className="mb-2 text-sm text-ink">Banks to read</Text>
+          <Text className="mb-2 text-sm text-ink">Your banks</Text>
 
           {senders.length === 0 ? (
             <Text className="mb-2 text-xs leading-4 text-muted" testID="bank-senders-empty">
-              None yet — nothing will be read. Add the name your bank&apos;s messages arrive under,
+              None yet — nothing will be kept. Add the name your bank&apos;s messages arrive under,
               as it shows at the top of the notification. Part of it is enough.
             </Text>
           ) : (
@@ -207,8 +210,11 @@ export function BankMessagesCard() {
           )}
 
           {waiting > 0 ? (
-            <Text className="mb-2 text-xs leading-4 text-expense" testID="bank-waiting">
-              {waiting === 1 ? '1 message is' : `${waiting} messages are`} waiting to be read.
+            <Text
+              className={`mb-2 text-xs leading-4 ${reads ? 'text-expense' : 'text-muted'}`}
+              testID="bank-waiting">
+              {waiting === 1 ? '1 message is' : `${waiting} messages are`} waiting{' '}
+              {reads ? 'to be read' : 'in Records for you to fill in'}.
             </Text>
           ) : null}
 
@@ -234,56 +240,60 @@ export function BankMessagesCard() {
             </Pressable>
           </View>
 
-          {/* Read by the catch-up (`readPending`), which is the only thing it
-              changes: what goes into the next reading's prompt. */}
-          <View className="mt-4 flex-row items-center gap-3 border-t border-line pt-4">
-            <View className="flex-1">
-              <Text className="text-sm text-ink">Learn from past records</Text>
-              <Text className="text-xs leading-4 text-muted">
-                Shows Gemini your earlier records that look like each new message, and how you
-                filed them, so someone you pay every month lands in the same category. Their
-                amounts, balances and reference numbers are hidden before anything is sent.
-              </Text>
-            </View>
-            <Switch
-              value={settings.bankLearnFromHistory}
-              onValueChange={(next) => update('bankLearnFromHistory', next)}
-              testID="bank-learn-history"
-              accessibilityLabel="Learn from past records"
-              {...switchColors}
-            />
-          </View>
+          {reads ? (
+            <>
+              {/* Read by the catch-up (`readPending`), which is the only thing it
+                  changes: what goes into the next reading's prompt. */}
+              <View className="mt-4 flex-row items-center gap-3 border-t border-line pt-4">
+                <View className="flex-1">
+                  <Text className="text-sm text-ink">Learn from past records</Text>
+                  <Text className="text-xs leading-4 text-muted">
+                    Shows Gemini your earlier records that look like each new message, and how you
+                    filed them, so someone you pay every month lands in the same category. Their
+                    amounts, balances and reference numbers are hidden before anything is sent.
+                  </Text>
+                </View>
+                <Switch
+                  value={settings.bankLearnFromHistory}
+                  onValueChange={(next) => update('bankLearnFromHistory', next)}
+                  testID="bank-learn-history"
+                  accessibilityLabel="Learn from past records"
+                  {...switchColors}
+                />
+              </View>
 
-          {/* Read by "Add it" on Records and by the record screen opened from a
-              message (`bankAutoRate`). */}
-          <View className="mt-4 flex-row items-center gap-3 border-t border-line pt-4">
-            <View className="flex-1">
-              <Text className="text-sm text-ink">Fetch exchange rates</Text>
-              <Text className="text-xs leading-4 text-muted">
-                When a message is in another currency, fills in today&apos;s central-bank rate from
-                Frankfurter as you add or open it, instead of waiting for you to ask. Your bank may
-                have charged a slightly different rate.
-              </Text>
-            </View>
-            <Switch
-              value={settings.bankAutoRate}
-              onValueChange={(next) => update('bankAutoRate', next)}
-              testID="bank-auto-rate"
-              accessibilityLabel="Fetch exchange rates"
-              {...switchColors}
-            />
-          </View>
+              {/* Read by "Add it" on Records and by the record screen opened from a
+                  message (`bankAutoRate`). */}
+              <View className="mt-4 flex-row items-center gap-3 border-t border-line pt-4">
+                <View className="flex-1">
+                  <Text className="text-sm text-ink">Fetch exchange rates</Text>
+                  <Text className="text-xs leading-4 text-muted">
+                    When a message is in another currency, fills in today&apos;s central-bank rate from
+                    Frankfurter as you add or open it, instead of waiting for you to ask. Your bank may
+                    have charged a slightly different rate.
+                  </Text>
+                </View>
+                <Switch
+                  value={settings.bankAutoRate}
+                  onValueChange={(next) => update('bankAutoRate', next)}
+                  testID="bank-auto-rate"
+                  accessibilityLabel="Fetch exchange rates"
+                  {...switchColors}
+                />
+              </View>
 
-          <View className="mt-4">
-            <PromptEditor
-              label="Your rules"
-              hint="Which card is which, and anything particular to your banks' wording. Peace hands the model your account names, so naming one here is what puts the record on the right card — and its currency."
-              example={'The card ending 0042 is my Travel card.\nMessages about an "instalment plan" are not purchases.'}
-              value={settings.bankGuidance}
-              onChange={(next) => update('bankGuidance', next)}
-              testID="bank-guidance"
-            />
-          </View>
+              <View className="mt-4">
+                <PromptEditor
+                  label="Your rules"
+                  hint="Which card is which, and anything particular to your banks' wording. Peace hands the model your account names, so naming one here is what puts the record on the right card — and its currency."
+                  example={'The card ending 0042 is my Travel card.\nMessages about an "instalment plan" are not purchases.'}
+                  value={settings.bankGuidance}
+                  onChange={(next) => update('bankGuidance', next)}
+                  testID="bank-guidance"
+                />
+              </View>
+            </>
+          ) : null}
         </View>
       )}
     </View>

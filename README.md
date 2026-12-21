@@ -163,7 +163,8 @@ A few things that follow from taking that seriously:
   way back. Shoulder privacy only — it does not touch screenshots or the recents thumbnail.
 - **No account and no server.** There is nothing to sign up for and nothing to be locked out of.
 - **Bank alerts are read, not your inbox.** Android hands over the notification your messaging app
-  already showed — the same text you read off a lock screen. No `READ_SMS`, no conversation
+  already showed — the same text you read off a lock screen. Without a Gemini key they stay on the
+  phone and wait for you to fill in. No `READ_SMS`, no conversation
   history. The sender list **starts empty and reads nothing** until you name a bank.
 - **The microphone is open only while you are speaking.** It starts on a tap, never when a screen
   opens; it stops at a minute; and it is cancelled, not sent, the moment the app leaves the

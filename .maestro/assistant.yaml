@@ -86,13 +86,24 @@ appId: dev.merope.peace.oss
 
 - tapOn:
     id: "settings-ai-bank"
+# The one page here that works without a key: messages are collected for the
+# person to fill in, so its switch is live and leads to setup's disclosure.
 - assertVisible:
     id: "key-notice"
+- assertVisible: "Works without AI: .*"
 - assertVisible:
     id: "bank-enabled"
-    enabled: false
+    enabled: true
 - assertNotVisible:
     id: "bank-sender-input"
+- tapOn:
+    id: "bank-enabled"
+- assertVisible:
+    id: "setup-bank-disclosure"
+- tapOn:
+    id: "setup-close"
+- assertVisible:
+    id: "bank-enabled"
 - tapOn:
     id: "nav-back"
 

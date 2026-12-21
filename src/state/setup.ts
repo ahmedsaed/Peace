@@ -65,8 +65,13 @@ export function useCompleteStep(): (step: SetupStep) => void {
 }
 
 /** What a bank-message row says it is doing — shared with the Settings index. */
-export function describeBank(access: { permitted: boolean; capturing: boolean }, senders: string[]) {
+export function describeBank(
+  access: { permitted: boolean; capturing: boolean },
+  senders: string[],
+  /** Whether AI can run. Without it messages are collected, and nothing reads them. */
+  reads: boolean
+) {
   if (!access.permitted || !access.capturing) return 'Off';
   if (senders.length === 0) return 'Listening, but no bank named';
-  return `Reading ${senders.length === 1 ? senders[0] : `${senders.length} banks`}`;
+  return `${reads ? 'Reading' : 'Collecting'} ${senders.length === 1 ? senders[0] : `${senders.length} banks`}`;
 }
