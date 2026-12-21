@@ -101,7 +101,7 @@ export function BankRow({
         </View>
       ) : pending === 'stalled' && aiEnabled ? (
         <Pressable
-          onPress={() => useBankInbox.getState().retry()}
+          onPress={() => useBankInbox.getState().retry(capture.id)}
           hitSlop={12}
           testID="bank-retry"
           accessibilityRole="button"

@@ -155,10 +155,15 @@ export async function readPending(
      * tried yet.
      */
     onQueue?: (captureIds: string[]) => void;
+    /** Read just these, if they are still pending. Left out: everything waiting. */
+    only?: string[];
   } = {}
 ): Promise<ReadOutcome> {
-  const { learnFromHistory = true, now = new Date(), onReading, onQueue } = options;
-  const waiting = pendingCaptures(db);
+  const { learnFromHistory = true, now = new Date(), onReading, onQueue, only } = options;
+  // Filtered after a wide read: the usual cap would hide a tapped row deep in a backlog.
+  const waiting = only
+    ? pendingCaptures(db, 500).filter((capture) => only.includes(capture.id))
+    : pendingCaptures(db);
   if (waiting.length === 0) return { read: 0, failed: 0, deferred: 0 };
   // Before the key is fetched and the history indexed, so the rows never flash
   // a retry arrow in between. The caller clears it if there turns out to be no key.

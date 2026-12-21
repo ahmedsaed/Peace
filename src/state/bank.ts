@@ -45,8 +45,8 @@ type BankInboxStore = {
    * back (or has nothing to read it), and that is the one a tap can help.
    */
   queuedIds: string[];
-  /** Read what is waiting now. Set by the catch-up hook, which holds the settings. */
-  retry: () => void;
+  /** Read this one message now. Set by the catch-up hook, which holds the settings. */
+  retry: (captureId: string) => void;
   reload: () => void;
 };
 
@@ -113,12 +113,14 @@ let running = false;
  * row at all — until the next launch, foreground or message. One more pass
  * after the current one, with the newest settings, covers any number of asks.
  */
-let again: Parameters<typeof runBankCatchUp>[0] | null = null;
+let again: BankCatchUpInput | null = null;
+
+/** Rows whose retry arrow was tapped during a run, read once it is done. */
+let retryIds: string[] = [];
 
 /**
- * With another pass promised, everything still pending is in line for it —
- * including a message this pass already tried. Without this a tap on the retry
- * arrow during a run is remembered but looks ignored.
+ * With another full pass promised, everything still pending is in line for it,
+ * including a message this pass already tried.
  */
 function queueForNextPass(): void {
   if (!again?.aiEnabled) return;
@@ -134,7 +136,7 @@ function queueForNextPass(): void {
  * for want of one, and leaving them there until the next foreground is the same
  * "nothing appears to happen" the capture event exists to prevent.
  */
-export async function runBankCatchUp(input: {
+export type BankCatchUpInput = {
   senders: string[];
   homeCurrency: string;
   geminiModel: string;
@@ -143,13 +145,34 @@ export async function runBankCatchUp(input: {
   learnFromHistory?: boolean;
   /** Settings › AI › Use AI. Off: messages are still captured, and wait unread. */
   aiEnabled: boolean;
-}): Promise<void> {
+};
+
+/**
+ * Read ONE message again, because its arrow was tapped.
+ *
+ * Only that one: the rest were put back for their own reasons, and each read is
+ * a request on the user's key. During a run it joins the end of the line, and
+ * its row says so at once — a tap that changed nothing on screen looks ignored.
+ */
+export async function retryBankMessage(input: BankCatchUpInput, captureId: string): Promise<void> {
+  if (!running) return runBankCatchUp(input, [captureId]);
+  if (!input.aiEnabled || retryIds.includes(captureId)) return;
+  retryIds.push(captureId);
+  useBankInbox.setState((state) => ({
+    queuedIds: [...state.queuedIds.filter((id) => id !== captureId), captureId],
+  }));
+}
+
+/** `only` limits the reading to those messages; without it, everything waiting. */
+export async function runBankCatchUp(input: BankCatchUpInput, only?: string[]): Promise<void> {
   if (running) {
     again = input;
     queueForNextPass();
     return;
   }
   running = true;
+  // A full pass gets to every row, so an earlier tap needs no pass of its own.
+  if (!only) retryIds = [];
   try {
     // Asked every time rather than cached: the user can switch capture off in
     // Settings between one call and the next.
@@ -183,7 +206,9 @@ export async function runBankCatchUp(input: {
         () => useBankInbox.getState().reload(),
         {
           learnFromHistory: input.learnFromHistory ?? true,
-          onQueue: (queuedIds) => useBankInbox.setState({ queuedIds }),
+          only,
+          onQueue: (ids) =>
+            useBankInbox.setState({ queuedIds: [...new Set([...ids, ...retryIds])] }),
           onReading: (readingId) => {
             useBankInbox.setState((state) => ({
               readingId,
@@ -219,6 +244,10 @@ export async function runBankCatchUp(input: {
       const next = again;
       again = null;
       void runBankCatchUp(next);
+    } else if (retryIds.length > 0) {
+      const ids = retryIds;
+      retryIds = [];
+      void runBankCatchUp(input, ids);
     } else {
       useBankInbox.setState({ queuedIds: [] });
     }
@@ -250,7 +279,7 @@ export function useBankCatchUp(): void {
 
   useEffect(() => {
     const attempt = () => runBankCatchUp(state.current);
-    useBankInbox.setState({ retry: () => void attempt() });
+    useBankInbox.setState({ retry: (id) => void retryBankMessage(state.current, id) });
 
     void attempt();
 

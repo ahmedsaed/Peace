@@ -34,7 +34,7 @@ import { bankCaptures } from '../db/schema';
 import { GeminiError, readBankMessage } from '../lib/gemini';
 import { getGeminiKey } from '../lib/secrets';
 import { createTestDb } from '../test/db';
-import { pendingState, runBankCatchUp, useBankInbox } from './bank';
+import { pendingState, retryBankMessage, runBankCatchUp, useBankInbox } from './bank';
 /* eslint-enable import/first */
 
 const model = readBankMessage as jest.Mock;
@@ -107,7 +107,7 @@ it('offers a retry only on the message that was tried and put back', async () =>
   expect(rows()).toEqual(['stalled', null, null]);
 });
 
-it('puts a message back in line when a retry is asked for during the run', async () => {
+it('puts a message back in line when a new full pass is asked for during the run', async () => {
   const seen: unknown[] = [];
   model.mockRejectedValueOnce(BUSY).mockRejectedValueOnce(BUSY).mockImplementation(async () => {
     if (seen.length === 0) void runBankCatchUp(INPUT);
@@ -123,6 +123,53 @@ it('puts a message back in line when a retry is asked for during the run', async
     ['reading', null, null],
   ]);
   expect(rows()).toEqual([null, null, null]);
+});
+
+const idOf = (body: string) =>
+  db.select().from(bankCaptures).all().find((capture) => capture.body === body)!.id;
+
+it('retries only the row that was tapped', async () => {
+  model.mockRejectedValue(BUSY);
+  await run();
+  expect(rows()).toEqual(['stalled', 'stalled', 'stalled']);
+
+  const seen: unknown[] = [];
+  model.mockReset().mockImplementation(async () => {
+    seen.push(rows());
+    return GOOD;
+  });
+  const done = retryBankMessage(INPUT, idOf('two'));
+  await jest.runAllTimersAsync();
+  await done;
+
+  expect(seen).toEqual([['stalled', 'reading', 'stalled']]);
+  expect(rows()).toEqual(['stalled', null, 'stalled']);
+});
+
+it('puts a row tapped during a run at the end of it, and leaves the others alone', async () => {
+  const seen: unknown[] = [];
+  model
+    .mockRejectedValueOnce(BUSY)
+    .mockRejectedValueOnce(BUSY)
+    .mockRejectedValueOnce(BUSY)
+    .mockRejectedValueOnce(BUSY)
+    .mockImplementation(async () => {
+      // Twice: a second tap must not buy a second reading.
+      if (seen.length === 0) {
+        void retryBankMessage(INPUT, idOf('one'));
+        void retryBankMessage(INPUT, idOf('one'));
+      }
+      seen.push(rows());
+      return GOOD;
+    });
+
+  await run();
+
+  expect(seen).toEqual([
+    ['queued', 'stalled', 'reading'],
+    ['reading', 'stalled', null],
+  ]);
+  expect(rows()).toEqual([null, 'stalled', null]);
 });
 
 /** An hourglass with nothing coming would never end. */
