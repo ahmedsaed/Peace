@@ -226,11 +226,12 @@ appId: dev.merope.peace.oss
 - assertVisible:
     id: "weekday-headline"
     text: ".* cost you most"
-# Every record is from today, so today's weekday holds all E£320.00, and with
-# under a fortnight counted the slide says the pattern is not settled yet.
+# Every record is from today, so today's weekday holds all E£320.00. The second
+# sentence is there only in the first 13 days of a month, so it is optional here
+# (insights.test.ts pins the rule) or this fails for the rest of every month.
 - assertVisible:
     id: "weekday-detail"
-    text: ".*: E£.* on average, over .* Firmer after a few more weeks."
+    text: ".*: E£.* on average, over [0-9]+ days?[.]( Firmer after a few more weeks[.])?"
 - takeScreenshot: 01d-analysis-weekdays
 - tapOn:
     id: "analysis-slide-categories"

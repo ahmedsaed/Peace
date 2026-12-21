@@ -9,6 +9,7 @@ import {
   todayIndex,
   usualCurve,
   weekdayAverages,
+  weekdaysSettled,
 } from './insights';
 
 afterEach(() => configurePeriods({ monthStart: 1, weekStart: 1 }));
@@ -226,4 +227,10 @@ describe('cumulative', () => {
   it('runs a total', () => {
     expect(cumulative([1, 2, -1])).toEqual([1, 3, 2]);
   });
+});
+
+/** Pinned here because the E2E flow runs on whatever day it is. */
+it('calls the weekday pattern settled from a fortnight on', () => {
+  expect(weekdaysSettled(13)).toBe(false);
+  expect(weekdaysSettled(14)).toBe(true);
 });

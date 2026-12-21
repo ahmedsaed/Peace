@@ -10,6 +10,7 @@ import {
   WEEKDAY_NAMES,
   type Pace,
   type WeekdayAverage,
+  weekdaysSettled,
 } from '@/lib/insights';
 import type { Period } from '@/lib/period';
 import { useMoney } from '@/state/money';
@@ -353,7 +354,7 @@ export function WeekdaySlide({
         {shown
           ? `${plural(shown.weekday)}: ${money(shown.averageMinor, homeCurrency)} on average, over ${shown.days} ${shown.days === 1 ? 'day' : 'days'}.`
           : ''}
-        {daysCounted < 14 ? ' Firmer after a few more weeks.' : ''}
+        {weekdaysSettled(daysCounted) ? '' : ' Firmer after a few more weeks.'}
       </Text>
 
       <View className="flex-row items-end justify-between" style={{ height: barMax + 18 }}>
