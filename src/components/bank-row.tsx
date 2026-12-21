@@ -41,7 +41,9 @@ export function BankRow({
    * run that is going — an hourglass, and nothing to tap, because it is coming
    * anyway. Or tried and put back after a timeout or a busy model, which nothing
    * will touch again until the next launch, foreground or message: that one, and
-   * only that one, gets the retry arrow.
+   * only that one, gets the sparkle: the same "read this" as on a receipt. Not
+   * `refresh`, which means "repeats" here and is what Android draws for a
+   * spinner when animations are off.
    */
   const pending = usePendingState(capture);
   const aiEnabled = useSetting('aiEnabled');
@@ -105,8 +107,8 @@ export function BankRow({
           hitSlop={12}
           testID="bank-retry"
           accessibilityRole="button"
-          accessibilityLabel="Read this message again">
-          <Icon name="refresh" size={18} color={palette.accent} />
+          accessibilityLabel="Read this message">
+          <Icon name="sparkle" size={18} color={palette.accent} />
         </Pressable>
       ) : capture.amountMinor === null ? (
         // No amount means the model found nothing usable. A dash rather than a

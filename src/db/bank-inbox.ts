@@ -166,7 +166,7 @@ export async function readPending(
     : pendingCaptures(db);
   if (waiting.length === 0) return { read: 0, failed: 0, deferred: 0 };
   // Before the key is fetched and the history indexed, so the rows never flash
-  // a retry arrow in between. The caller clears it if there turns out to be no key.
+  // a read button in between. The caller clears it if there turns out to be no key.
   onQueue?.(waiting.map((capture) => capture.id));
 
   const key = await getGeminiKey();

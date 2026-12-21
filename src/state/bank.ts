@@ -115,7 +115,7 @@ let running = false;
  */
 let again: BankCatchUpInput | null = null;
 
-/** Rows whose retry arrow was tapped during a run, read once it is done. */
+/** Rows whose read button was tapped during a run, read once it is done. */
 let retryIds: string[] = [];
 
 /**
@@ -148,7 +148,7 @@ export type BankCatchUpInput = {
 };
 
 /**
- * Read ONE message again, because its arrow was tapped.
+ * Read ONE message again, because its read button was tapped.
  *
  * Only that one: the rest were put back for their own reasons, and each read is
  * a request on the user's key. During a run it joins the end of the line, and
@@ -240,7 +240,7 @@ export async function runBankCatchUp(input: BankCatchUpInput, only?: string[]): 
     useBankInbox.setState({ readingId: null });
     if (again) {
       // The queue is left standing: the next pass announces its own, and clearing
-      // it here would flash the retry arrow between the two.
+      // it here would flash the read button between the two.
       const next = again;
       again = null;
       void runBankCatchUp(next);
