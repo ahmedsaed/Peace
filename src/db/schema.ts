@@ -613,10 +613,11 @@ export const bankCaptures = sqliteTable(
   {
     id: text('id').primaryKey(),
     /**
-     * Sender plus body, hashed. UNIQUE, because a messaging app re-posts a whole
-     * conversation when the next message lands — so the same text arrives again
-     * after a drain has already cleared the native store, and without this it
-     * would be offered a second time.
+     * Sender plus body, hashed, then the message's own time when it has one
+     * (`storedKey`). UNIQUE, because a messaging app re-posts a whole
+     * conversation when the next message lands — so the same message arrives
+     * again after a drain has already cleared the native store, and without this
+     * it would be offered a second time.
      */
     captureKey: text('capture_key').notNull().unique(),
     sender: text('sender').notNull(),

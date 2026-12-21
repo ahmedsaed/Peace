@@ -874,6 +874,12 @@ Next's `opengraph-image.tsx`, which exports an extensionless file that GitHub Pa
   truncated; the big-text extra carries the whole message whenever the poster used `BigTextStyle`,
   which messaging apps do. Reading only `EXTRA_TEXT` silently loses the half of the message with
   the amount in it — and it looks like the model misreading rather than the app under-reading.
+- **The same words are not the same message.** Captures were identified by sender and body, so a
+  second coffee worded like the first was dropped with nothing on screen to say so. The identity is
+  sender, body and the time `MessagingStyle` gives the MESSAGE, which survives a re-post; the
+  notification's own posted time does not. Words alone are the fallback for an app that gives no
+  times, and for rows from before 1.43.1. The same list holds arrivals folded into one post, so
+  `CaptureStore` takes everything newer than the last message seen from that sender.
 - **A queue gated on something optional must say it is gated.** Bank captures sit `pending` until
   there is an API key to read them with, and nothing anywhere said so while messages piled up behind
   that — the app silently doing nothing, which is the failure it is least allowed to have. Count

@@ -4,6 +4,7 @@ import android.app.Notification
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationCompat
 
 /**
  * Catches SMS notifications so a bank message can become a record.
@@ -42,6 +43,50 @@ class NotificationCaptureService : NotificationListenerService() {
 
     val extras = sbn.notification.extras
 
+    // The sender: a short code like "CIB" or a phone number, whatever the
+    // messaging app put in the title.
+    val sender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+    if (sender.isBlank()) return
+
+    val listed = messagesIn(sbn.notification)
+    if (listed.isNotEmpty()) {
+      store.addConversation(sender, listed, sbn.packageName, sbn.postTime)
+    } else {
+      val body = wordsOf(sbn.notification) ?: return
+      store.add(sender, body, sbn.packageName, sbn.postTime)
+    }
+
+    // On disk first, so nothing below can lose it. Only a message nobody has
+    // named a bank for would be wasted work, and it is thrown away unread.
+    if (store.isBackgroundRead()) BankReadWorker.enqueue(applicationContext)
+  }
+
+  /**
+   * The messages a conversation notification lists, oldest first, each with the
+   * time the messaging app gave it.
+   *
+   * That time is what tells a second identical payment from the same message
+   * posted again. Empty when the app does not use `MessagingStyle` or leaves the
+   * times out, and then the words are all there is to go by.
+   */
+  private fun messagesIn(notification: Notification): List<ListedMessage> {
+    val style =
+      NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification)
+        ?: return emptyList()
+    // No person means the phone's owner wrote it: a reply, not a bank message.
+    val received = style.messages.filter { it.person != null }
+    if (received.any { it.timestamp <= 0 }) return emptyList()
+    return received
+      .mapNotNull { message ->
+        val text = message.text?.toString()
+        if (text.isNullOrBlank()) null else ListedMessage(text, message.timestamp)
+      }
+      .sortedBy { it.at }
+  }
+
+  private fun wordsOf(notification: Notification): String? {
+    val extras = notification.extras
+
     /**
      * BIG TEXT FIRST. `EXTRA_TEXT` is the collapsed one-line form and is
      * truncated with an ellipsis; `EXTRA_BIG_TEXT` carries the whole message
@@ -51,24 +96,8 @@ class NotificationCaptureService : NotificationListenerService() {
      */
     val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
       ?: extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
-      ?: return
 
-    // The sender: a short code like "CIB" or a phone number, whatever the
-    // messaging app put in the title.
-    val sender = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-
-    if (body.isBlank() || sender.isBlank()) return
-
-    store.add(
-      sender = sender,
-      body = body,
-      packageName = sbn.packageName,
-      postedAt = sbn.postTime,
-    )
-
-    // On disk first, so nothing below can lose it. Only a message nobody has
-    // named a bank for would be wasted work, and it is thrown away unread.
-    if (store.isBackgroundRead()) BankReadWorker.enqueue(applicationContext)
+    return body?.takeIf { it.isNotBlank() }
   }
 
   /**

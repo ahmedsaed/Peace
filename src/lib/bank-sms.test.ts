@@ -96,6 +96,13 @@ describe('reading what the native side handed over', () => {
     expect(parseCaptures(JSON.stringify([entry]))).toEqual([entry]);
   });
 
+  it('keeps the time the messaging app gave, and drops one that is not a time', () => {
+    const timed = { ...entry, messageAt: 1_759_999_999_000 };
+    expect(parseCaptures(JSON.stringify([timed]))).toEqual([timed]);
+    expect(parseCaptures(JSON.stringify([{ ...entry, messageAt: 'noon' }]))).toEqual([entry]);
+    expect(parseCaptures(JSON.stringify([{ ...entry, messageAt: 0 }]))).toEqual([entry]);
+  });
+
   it('returns nothing for an empty store', () => {
     expect(parseCaptures('[]')).toEqual([]);
   });
