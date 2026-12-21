@@ -631,7 +631,10 @@ export const bankCaptures = sqliteTable(
     status: text('status', { enum: ['pending', 'parsed', 'unreadable', 'dismissed', 'saved'] })
       .notNull()
       .default('pending'),
-    /** Why it could not be read, for a screen that should not just say "failed". */
+    /**
+     * Why it could not be read, for a screen that should not just say "failed".
+     * On a `pending` row it also means "tried once": only a tap reads it again.
+     */
     error: text('error'),
 
     // What the model made of it. All nullable: a message with an amount and a

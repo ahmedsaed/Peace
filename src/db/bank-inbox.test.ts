@@ -176,8 +176,12 @@ describe('reading what is waiting', () => {
     const outcome = await read('EGP', 'gemini-flash-latest');
 
     expect(outcome).toEqual({ read: 0, failed: 0, deferred: 1 });
-    // Still pending, so the next launch, foreground or capture reads it.
-    expect(pendingCaptures(db)).toHaveLength(1);
+    // Still pending, so its row offers to read it again, with the reason kept.
+    expect(pendingCaptures(db)[0].error).toMatch(/unavailable/);
+    // But not by itself: the next catch-up leaves it alone.
+    mocked.readBankMessage.mockClear();
+    await read('EGP', 'gemini-flash-latest');
+    expect(mocked.readBankMessage).not.toHaveBeenCalled();
   });
 
   /**

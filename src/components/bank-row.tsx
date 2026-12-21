@@ -2,7 +2,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'rea
 
 import { Icon } from '@/components/icon';
 import type { BankCapture } from '@/db/schema';
-import { useBankInbox } from '@/state/bank';
+import { useBankInbox, usePendingState, type PendingState } from '@/state/bank';
 import { useMoney } from '@/state/money';
 import { useSetting } from '@/state/settings';
 import { SheetPanel } from '@/components/sheet-panel';
@@ -37,13 +37,14 @@ export function BankRow({
   const palette = useTheme();
   const money = useMoney();
   /**
-   * PENDING IS TWO STATES. Being read right now — a spinner — or waiting after a
-   * read that timed out or met a busy model, which nothing will touch again
-   * until the next launch, foreground or message. A spinner on the second one
-   * claimed work that was not happening; it gets the retry arrow, and a tap.
+   * PENDING IS THREE STATES. Being read right now — a spinner. In line for the
+   * run that is going — an hourglass, and nothing to tap, because it is coming
+   * anyway. Or tried and put back after a timeout or a busy model, which nothing
+   * will touch again by itself: that one, and only that one, gets the sparkle: the same "read this" as on a receipt. Not
+   * `refresh`, which means "repeats" here and is what Android draws for a
+   * spinner when animations are off.
    */
-  const reading = useBankInbox((state) => state.readingId === capture.id);
-  const queued = capture.status === 'pending' && !reading;
+  const pending = usePendingState(capture);
   const aiEnabled = useSetting('aiEnabled');
   const sign = capture.direction === 'in' ? '' : '-';
 
@@ -90,19 +91,23 @@ export function BankRow({
         </Text>
       </View>
 
-      {reading ? (
+      {pending === 'reading' ? (
         /* Being read right now. A spinner rather than a dash, because the row
            appears the instant the message lands and the reading takes a network
            round trip — without this it looks like a message with no amount. */
         <ActivityIndicator size="small" color={palette.accent} testID="bank-reading" />
-      ) : queued && aiEnabled ? (
+      ) : pending === 'queued' ? (
+        <View testID="bank-queued" accessible accessibilityLabel="Waiting to be read">
+          <Icon name="hourglass" size={18} color={palette.muted} />
+        </View>
+      ) : pending === 'stalled' && aiEnabled ? (
         <Pressable
-          onPress={() => useBankInbox.getState().retry()}
+          onPress={() => useBankInbox.getState().retry(capture.id)}
           hitSlop={12}
           testID="bank-retry"
           accessibilityRole="button"
-          accessibilityLabel="Read this message again">
-          <Icon name="refresh" size={18} color={palette.accent} />
+          accessibilityLabel="Read this message">
+          <Icon name="sparkle" size={18} color={palette.accent} />
         </Pressable>
       ) : capture.amountMinor === null ? (
         // No amount means the model found nothing usable. A dash rather than a
@@ -117,6 +122,13 @@ export function BankRow({
     </Pressable>
   );
 }
+
+const PENDING_WORDS: Record<PendingState, string> = {
+  reading: 'being read…',
+  queued: 'waiting to be read',
+  // Also true of a message nothing has tried, for want of a key or with AI off.
+  stalled: 'not read yet',
+};
 
 /**
  * What a long press offers.
@@ -151,6 +163,7 @@ export function BankActions({
   onDismiss: (capture: BankCapture) => void;
 }) {
   const money = useMoney();
+  const pending = usePendingState(capture);
 
   return (
     <Modal visible={capture !== null} transparent animationType="slide" onRequestClose={onClose}>
@@ -166,8 +179,8 @@ export function BankActions({
               </Text>
               <Text className="mb-2 text-xs text-muted">
                 {capture.sender} ·{' '}
-                {capture.status === 'pending'
-                  ? 'still being read…'
+                {pending !== null
+                  ? PENDING_WORDS[pending]
                   : capture.amountMinor === null
                     ? 'no amount found'
                     : money(capture.amountMinor, capture.currency || currency)}
@@ -179,7 +192,7 @@ export function BankActions({
                 <Text className="text-xs leading-5 text-muted">{capture.body}</Text>
               </ScrollView>
 
-              {capture.status === 'unreadable' && capture.error ? (
+              {(capture.status === 'unreadable' || pending === 'stalled') && capture.error ? (
                 <Text className="mt-2 text-xs leading-4 text-expense" testID="bank-actions-error">
                   {capture.error}
                 </Text>
