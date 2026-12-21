@@ -34,10 +34,17 @@ type BankInboxStore = {
    *
    * `pending` alone cannot say this: a message whose read timed out or met a
    * busy model is put back as `pending` too, and a spinner on it claims work
-   * that is not happening. The row spins only for this id and offers a retry
-   * for every other pending one.
+   * that is not happening. The row spins only for this id.
    */
   readingId: string | null;
+  /**
+   * Messages the running catch-up will still get to: an hourglass, not a retry.
+   *
+   * Empty whenever nothing is running, so an hourglass is always a promise that
+   * something is coming. A pending message in neither place was tried and put
+   * back (or has nothing to read it), and that is the one a tap can help.
+   */
+  queuedIds: string[];
   /** Read what is waiting now. Set by the catch-up hook, which holds the settings. */
   retry: () => void;
   reload: () => void;
@@ -47,6 +54,7 @@ export const useBankInbox = create<BankInboxStore>((set) => ({
   captures: [],
   waiting: 0,
   readingId: null,
+  queuedIds: [],
   retry: () => {},
   reload: () =>
     set({
@@ -56,6 +64,24 @@ export const useBankInbox = create<BankInboxStore>((set) => ({
       waiting: pendingCaptures(db, 500).length,
     }),
 }));
+
+export type PendingState = 'reading' | 'queued' | 'stalled';
+
+/** What is happening to a message, or null once it has been read or given up on. */
+export function usePendingState(
+  capture: Pick<BankCapture, 'id' | 'status'> | null
+): PendingState | null {
+  return useBankInbox((state) => pendingState(state, capture));
+}
+
+export function pendingState(
+  { readingId, queuedIds }: Pick<BankInboxStore, 'readingId' | 'queuedIds'>,
+  capture: Pick<BankCapture, 'id' | 'status'> | null
+): PendingState | null {
+  if (capture?.status !== 'pending') return null;
+  if (capture.id === readingId) return 'reading';
+  return queuedIds.includes(capture.id) ? 'queued' : 'stalled';
+}
 
 /**
  * Collecting bank messages, such as Android permits.
@@ -90,6 +116,16 @@ let running = false;
 let again: Parameters<typeof runBankCatchUp>[0] | null = null;
 
 /**
+ * With another pass promised, everything still pending is in line for it —
+ * including a message this pass already tried. Without this a tap on the retry
+ * arrow during a run is remembered but looks ignored.
+ */
+function queueForNextPass(): void {
+  if (!again?.aiEnabled) return;
+  useBankInbox.setState({ queuedIds: pendingCaptures(db).map((capture) => capture.id) });
+}
+
+/**
  * Drain whatever was captured and read it.
  *
  * Exported because more than one thing legitimately wants to run it: the hook
@@ -110,6 +146,7 @@ export async function runBankCatchUp(input: {
 }): Promise<void> {
   if (running) {
     again = input;
+    queueForNextPass();
     return;
   }
   running = true;
@@ -146,7 +183,14 @@ export async function runBankCatchUp(input: {
         () => useBankInbox.getState().reload(),
         {
           learnFromHistory: input.learnFromHistory ?? true,
-          onReading: (readingId) => useBankInbox.setState({ readingId }),
+          onQueue: (queuedIds) => useBankInbox.setState({ queuedIds }),
+          onReading: (readingId) => {
+            useBankInbox.setState((state) => ({
+              readingId,
+              queuedIds: state.queuedIds.filter((id) => id !== readingId),
+            }));
+            if (readingId === null) queueForNextPass();
+          },
         }
       )
     );
@@ -170,9 +214,13 @@ export async function runBankCatchUp(input: {
     running = false;
     useBankInbox.setState({ readingId: null });
     if (again) {
+      // The queue is left standing: the next pass announces its own, and clearing
+      // it here would flash the retry arrow between the two.
       const next = again;
       again = null;
       void runBankCatchUp(next);
+    } else {
+      useBankInbox.setState({ queuedIds: [] });
     }
   }
 }

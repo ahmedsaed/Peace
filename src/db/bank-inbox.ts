@@ -147,11 +147,22 @@ export async function readPending(
      * message nothing was reading, until the next launch or capture tried again.
      */
     onReading?: (captureId: string | null) => void;
+    /**
+     * Every message this pass will get to, announced before the first is read.
+     *
+     * The rest of the queue is `pending` exactly like a message whose read
+     * failed, so without this the screen offers a retry on messages nobody has
+     * tried yet.
+     */
+    onQueue?: (captureIds: string[]) => void;
   } = {}
 ): Promise<ReadOutcome> {
-  const { learnFromHistory = true, now = new Date(), onReading } = options;
+  const { learnFromHistory = true, now = new Date(), onReading, onQueue } = options;
   const waiting = pendingCaptures(db);
   if (waiting.length === 0) return { read: 0, failed: 0, deferred: 0 };
+  // Before the key is fetched and the history indexed, so the rows never flash
+  // a retry arrow in between. The caller clears it if there turns out to be no key.
+  onQueue?.(waiting.map((capture) => capture.id));
 
   const key = await getGeminiKey();
   if (key === null) {

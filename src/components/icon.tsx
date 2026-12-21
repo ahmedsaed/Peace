@@ -164,6 +164,11 @@ const CHROME_PATHS = {
   keypad:
     'M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z',
   bell: 'M12 2.5a1.5 1.5 0 0 1 1.5 1.5v.7A6 6 0 0 1 18 10.5v4.2l2 2.3v1H4v-1l2-2.3v-4.2a6 6 0 0 1 4.5-5.8V4A1.5 1.5 0 0 1 12 2.5zM9.5 19.5h5a2.5 2.5 0 0 1-5 0z',
+  // Waiting its turn. The empty top bulb is what makes it an hourglass rather
+  // than a bow tie, so it is a hole big enough to stay open at the 18px the
+  // bank row draws it at — rasterised there.
+  hourglass:
+    'M5 2h14v2.4h-1.5v3.4L13.6 12l3.9 4.2v3.4H19V22H5v-2.4h1.5v-3.4l3.9-4.2-3.9-4.2V4.4H5zM8.7 4.4v2.6L12 10.6l3.3-3.6V4.4z',
   check: 'M9.5 15.6l9.2-9.2 1.8 1.8-11 11-5.6-5.6 1.8-1.8z',
   // A solid body with an open shackle: the gap inside the shackle is what
   // makes it a padlock, and it stays open down to 14px.
