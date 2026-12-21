@@ -262,6 +262,26 @@ export function BankMessagesCard() {
                 />
               </View>
 
+              {/* Copied to the native side by `useBankCatchUp`; the reading is
+                  `state/bank-background.ts`. */}
+              <View className="mt-4 flex-row items-center gap-3 border-t border-line pt-4">
+                <View className="flex-1">
+                  <Text className="text-sm text-ink">Read in the background</Text>
+                  <Text className="text-xs leading-4 text-muted">
+                    Sends each message to Gemini as it arrives, even while Peace is closed, so it is
+                    ready to approve when you open the app. Android picks the moment, and battery
+                    saving can delay it. Off: messages are read when you open Peace.
+                  </Text>
+                </View>
+                <Switch
+                  value={settings.bankBackgroundRead}
+                  onValueChange={(next) => update('bankBackgroundRead', next)}
+                  testID="bank-background-read"
+                  accessibilityLabel="Read in the background"
+                  {...switchColors}
+                />
+              </View>
+
               {/* Read by "Add it" on Records and by the record screen opened from a
                   message (`bankAutoRate`). */}
               <View className="mt-4 flex-row items-center gap-3 border-t border-line pt-4">

@@ -29,6 +29,13 @@ class CaptureStore(context: Context) {
     prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
   }
 
+  /** Whether a capture should also be READ while the app is closed. */
+  fun isBackgroundRead(): Boolean = prefs.getBoolean(KEY_BACKGROUND_READ, false)
+
+  fun setBackgroundRead(enabled: Boolean) {
+    prefs.edit().putBoolean(KEY_BACKGROUND_READ, enabled).apply()
+  }
+
   @Synchronized
   fun add(sender: String, body: String, packageName: String, postedAt: Long) {
     val existing = read()
@@ -96,6 +103,7 @@ class CaptureStore(context: Context) {
     const val PREFS = "peace.notifications"
     const val KEY_ENTRIES = "entries"
     const val KEY_ENABLED = "enabled"
+    const val KEY_BACKGROUND_READ = "backgroundRead"
     const val EMPTY = "[]"
     const val MAX_ENTRIES = 200
   }

@@ -14,6 +14,7 @@ jest.mock('../../modules/notification-listener/src/NotificationListenerModule', 
 }));
 jest.mock('../lib/secrets', () => ({ getGeminiKey: jest.fn(async () => 'a-key') }));
 jest.mock('./settings', () => ({ useSetting: jest.fn() }));
+jest.mock('./ai', () => ({ useAi: jest.fn() }));
 jest.mock('./stalls', () => ({
   track: (_name: string, work: () => unknown) => work(),
   trackSync: (_name: string, work: () => unknown) => work(),
@@ -238,4 +239,22 @@ it('leaves nothing queued when there is no key to read with', async () => {
 
   expect(model).not.toHaveBeenCalled();
   expect(rows()).toEqual(['stalled', 'stalled', 'stalled']);
+});
+
+/** Android may stop the process as soon as a background reading resolves. */
+it('settles only when a pass asked for during the run is done too', async () => {
+  let second: Promise<void> | undefined;
+  model.mockImplementation(async () => {
+    if (!second) {
+      arrive('four');
+      second = runBankCatchUp(INPUT);
+      void second.then(() => expect(rows()).toEqual([null, null, null, null]));
+    }
+    return GOOD;
+  });
+
+  await run();
+  await second;
+
+  expect(model).toHaveBeenCalledTimes(4);
 });

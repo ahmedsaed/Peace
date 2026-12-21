@@ -655,6 +655,14 @@ Next's `opengraph-image.tsx`, which exports an extensionless file that GitHub Pa
   Slow moments (`adb logcat | grep stalls` sees it live). The watcher must stay the first thing
   mounted in the shell — sibling effects run in order, and a watcher that starts after the job has
   the thread cannot see it.
+- **Anything that runs with the app closed is imported from `index.js`, never only from a screen.**
+  Android can start the JavaScript without a screen, and expo-router loads the files under `src/app`
+  only when it renders. The Drive backup task was defined through `_layout.tsx`, so on a headless
+  start it did not exist, and expo-task-manager UNREGISTERS a task it cannot find. A probe logged
+  `isTaskDefined: false`; nothing else said so. Such code also runs before migrations after an
+  update (`schemaIsCurrent`). Bank messages are read this way by `BankReadWorker.kt`, which starts
+  the ordinary catch-up through a headless task. Test it on an emulator: `adb root`,
+  `kill -9` the app's pid (a force-stop cancels the work), then `adb emu sms send`.
 - **WorkManager is an accelerator, never the mechanism.** It defers at the OS's discretion, and a
   force-stop — by the user or by an OEM battery manager "helping" — cancels pending work until the
   app is launched again. The on-open catch-up is what actually delivers a weekly backup, because

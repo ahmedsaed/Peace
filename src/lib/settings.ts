@@ -118,6 +118,13 @@ export const SETTING_DEFAULTS = {
    * manual and says why.
    */
   bankAutoRate: false as boolean,
+  /**
+   * Read bank messages while the app is closed, so they are ready when it opens.
+   *
+   * OFF until switched on: it sends to Google at a moment nobody is looking at
+   * the app, which is worth a yes of its own.
+   */
+  bankBackgroundRead: false as boolean,
   /** What a spoken record could not know: "the card" is CIB Visa, and so on. */
   voiceGuidance: '' as string,
 

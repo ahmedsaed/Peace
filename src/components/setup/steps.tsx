@@ -679,7 +679,7 @@ const DISCLOSURE = [
   },
   {
     title: 'Where it goes',
-    body: 'Without AI, nowhere: it waits on this phone for you to fill in. If you add your own Gemini key and leave Use AI on, the text of a matching message is sent to Google Gemini to read the amount and where it was spent — along with a few of your earlier records that look like it, their numbers hidden, so it is filed the way you usually file it. Nothing goes to Merope or anyone else.',
+    body: 'Without AI, nowhere: it waits on this phone for you to fill in. If you add your own Gemini key and leave Use AI on, the text of a matching message is sent to Google Gemini to read the amount and where it was spent — along with a few of your earlier records that look like it, their numbers hidden, so it is filed the way you usually file it. That happens when you open Peace, unless you turn on Read in the background in Settings. Nothing goes to Merope or anyone else.',
   },
   {
     title: 'How long',
