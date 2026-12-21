@@ -228,6 +228,9 @@ export function weekdayAverages(
   });
 }
 
+/** Under a fortnight, most weekdays have been seen once: too few for a pattern. */
+export const weekdaysSettled = (daysCounted: number): boolean => daysCounted >= 14;
+
 /**
  * The weekday with the highest average, earliest in the week on a tie so the
  * answer does not flicker between renders. Null when nothing was spent on any
