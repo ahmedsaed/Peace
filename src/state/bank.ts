@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import NotificationListener from '../../modules/notification-listener/src/NotificationListenerModule';
 import { drainCaptures, isCapturing, readPending } from '@/db/bank-inbox';
 import { db } from '@/db/client';
-import { pendingCaptures, reviewableCaptures } from '@/db/repo/bank-captures';
+import { pendingCaptures, reviewableCaptures, untriedCaptures } from '@/db/repo/bank-captures';
 import type { BankCapture } from '@/db/schema';
 import { useSetting } from '@/state/settings';
 import { track } from '@/state/stalls';
@@ -95,8 +95,8 @@ export function pendingState(
  * the service: a bank alert at 2am must not wake the phone to talk to Google,
  * and there is nothing waiting on the answer until somebody opens the app.
  *
- * Nothing here is load-bearing. Every failure leaves the messages in the queue
- * to be read next time, and the ledger untouched.
+ * Nothing here is load-bearing. A message is read ONCE by itself; a failure leaves
+ * it in the list to be read again when tapped, and the ledger untouched.
  */
 export function BankCatchUp(): null {
   useBankCatchUp();
@@ -109,9 +109,8 @@ let running = false;
 /**
  * A catch-up asked for WHILE one was running, kept rather than dropped.
  *
- * Dropping it meant a message arriving during a read was not even drained — no
- * row at all — until the next launch, foreground or message. One more pass
- * after the current one, with the newest settings, covers any number of asks.
+ * One more pass after the current one, with the newest settings, covers any
+ * number of asks.
  */
 let again: BankCatchUpInput | null = null;
 
@@ -119,12 +118,25 @@ let again: BankCatchUpInput | null = null;
 let retryIds: string[] = [];
 
 /**
- * With another full pass promised, everything still pending is in line for it,
- * including a message this pass already tried.
+ * Give a message that arrived during a run its row, and its place in line, now.
+ *
+ * The run may have minutes left, and a notification with nothing to show for it
+ * looks missed. Only messages nobody has tried join: one that already failed
+ * waits for a tap, however many new ones arrive.
  */
-function queueForNextPass(): void {
-  if (!again?.aiEnabled) return;
-  useBankInbox.setState({ queuedIds: pendingCaptures(db).map((capture) => capture.id) });
+function lineUpArrivals(input: BankCatchUpInput): void {
+  try {
+    if (!isCapturing()) return;
+    if (drainCaptures(input.senders) > 0) useBankInbox.getState().reload();
+    if (!input.aiEnabled) return;
+    const untried = untriedCaptures(db).map((capture) => capture.id);
+    useBankInbox.setState(({ queuedIds, readingId }) => ({
+      queuedIds: [...new Set([...queuedIds, ...untried])].filter((id) => id !== readingId),
+    }));
+  } catch (error) {
+    // The pass that follows drains again.
+    console.warn('[bank] could not line up a new message', error);
+  }
 }
 
 /**
@@ -163,16 +175,14 @@ export async function retryBankMessage(input: BankCatchUpInput, captureId: strin
   }));
 }
 
-/** `only` limits the reading to those messages; without it, everything waiting. */
+/** `only` limits the reading to those messages; without it, everything not tried yet. */
 export async function runBankCatchUp(input: BankCatchUpInput, only?: string[]): Promise<void> {
   if (running) {
     again = input;
-    queueForNextPass();
+    lineUpArrivals(input);
     return;
   }
   running = true;
-  // A full pass gets to every row, so an earlier tap needs no pass of its own.
-  if (!only) retryIds = [];
   try {
     // Asked every time rather than cached: the user can switch capture off in
     // Settings between one call and the next.
@@ -214,7 +224,6 @@ export async function runBankCatchUp(input: BankCatchUpInput, only?: string[]): 
               readingId,
               queuedIds: state.queuedIds.filter((id) => id !== readingId),
             }));
-            if (readingId === null) queueForNextPass();
           },
         }
       )
@@ -232,7 +241,7 @@ export async function runBankCatchUp(input: BankCatchUpInput, only?: string[]): 
       useBankInbox.getState().reload();
     }
   } catch (error) {
-    // A message left pending is read next time. Nothing is lost and nothing
+    // A message not reached is still untried, and read next time. Nothing is lost and nothing
     // about the app should change because this failed.
     console.warn('[bank] catch-up failed', error);
   } finally {

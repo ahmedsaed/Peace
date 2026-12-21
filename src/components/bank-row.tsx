@@ -40,8 +40,7 @@ export function BankRow({
    * PENDING IS THREE STATES. Being read right now — a spinner. In line for the
    * run that is going — an hourglass, and nothing to tap, because it is coming
    * anyway. Or tried and put back after a timeout or a busy model, which nothing
-   * will touch again until the next launch, foreground or message: that one, and
-   * only that one, gets the sparkle: the same "read this" as on a receipt. Not
+   * will touch again by itself: that one, and only that one, gets the sparkle: the same "read this" as on a receipt. Not
    * `refresh`, which means "repeats" here and is what Android draws for a
    * spinner when animations are off.
    */
@@ -193,7 +192,7 @@ export function BankActions({
                 <Text className="text-xs leading-5 text-muted">{capture.body}</Text>
               </ScrollView>
 
-              {capture.status === 'unreadable' && capture.error ? (
+              {(capture.status === 'unreadable' || pending === 'stalled') && capture.error ? (
                 <Text className="mt-2 text-xs leading-4 text-expense" testID="bank-actions-error">
                   {capture.error}
                 </Text>

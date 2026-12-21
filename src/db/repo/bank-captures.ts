@@ -74,6 +74,23 @@ export function pendingCaptures(db: Db, limit = 25): schema.BankCapture[] {
     .all();
 }
 
+/**
+ * Messages nothing has tried to read yet, oldest first.
+ *
+ * A `pending` row with an `error` WAS tried and put back (see `markDeferred`).
+ * It is left out so that a new message arriving does not re-send every old one
+ * that failed: a message is read once by itself, and after that when asked.
+ */
+export function untriedCaptures(db: Db, limit = 25): schema.BankCapture[] {
+  return db
+    .select()
+    .from(bankCaptures)
+    .where(and(eq(bankCaptures.status, 'pending'), isNull(bankCaptures.error)))
+    .orderBy(bankCaptures.postedAt)
+    .limit(limit)
+    .all();
+}
+
 export type ParsedFields = {
   amountMinor: number | null;
   currency: string | null;
@@ -114,6 +131,17 @@ export function markUnreadable(db: Db, id: string, error: string): void {
     .set({ status: 'unreadable', error })
     .where(eq(bankCaptures.id, id))
     .run();
+}
+
+/**
+ * Tried, and put back: a busy model or no signal, which another go may fix.
+ *
+ * Still `pending`, unlike `markUnreadable`, so the row offers to read it again.
+ * The reason is what tells it apart from a message nobody has tried, and it is
+ * stored so that a restart does not forget the attempt.
+ */
+export function markDeferred(db: Db, id: string, error: string): void {
+  db.update(bankCaptures).set({ error }).where(eq(bankCaptures.id, id)).run();
 }
 
 /** The user said no. Kept rather than deleted, so it is not offered again. */

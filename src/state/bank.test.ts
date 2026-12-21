@@ -29,6 +29,7 @@ jest.mock('../lib/gemini', () => ({
 }));
 
 /* eslint-disable import/first */
+import NotificationListener from '../../modules/notification-listener/src/NotificationListenerModule';
 import { recordCaptures } from '../db/repo/bank-captures';
 import { bankCaptures } from '../db/schema';
 import { GeminiError, readBankMessage } from '../lib/gemini';
@@ -71,6 +72,22 @@ const rows = () =>
     .all()
     .map((capture) => pendingState(useBankInbox.getState(), capture));
 
+const idOf = (body: string) =>
+  db.select().from(bankCaptures).all().find((capture) => capture.body === body)!.id;
+
+/** Android hands over a new message at the next drain. */
+const arrive = (body: string) =>
+  (NotificationListener.drain as jest.Mock).mockReturnValueOnce(
+    JSON.stringify([
+      {
+        sender: 'CIB',
+        body,
+        packageName: 'com.google.android.apps.messaging',
+        postedAt: new Date(2026, 7, 20).getTime(),
+      },
+    ])
+  );
+
 const run = async () => {
   const done = runBankCatchUp(INPUT);
   await jest.runAllTimersAsync();
@@ -107,10 +124,14 @@ it('offers a retry only on the message that was tried and put back', async () =>
   expect(rows()).toEqual(['stalled', null, null]);
 });
 
-it('puts a message back in line when a new full pass is asked for during the run', async () => {
+/** A new message must not re-send the ones that already failed. */
+it('lines up a message that arrives during a run, and only that one', async () => {
   const seen: unknown[] = [];
   model.mockRejectedValueOnce(BUSY).mockRejectedValueOnce(BUSY).mockImplementation(async () => {
-    if (seen.length === 0) void runBankCatchUp(INPUT);
+    if (seen.length === 0) {
+      arrive('four');
+      void runBankCatchUp(INPUT);
+    }
     seen.push(rows());
     return GOOD;
   });
@@ -118,15 +139,52 @@ it('puts a message back in line when a new full pass is asked for during the run
   await run();
 
   expect(seen).toEqual([
-    ['queued', 'reading', 'queued'],
-    ['queued', null, 'reading'],
-    ['reading', null, null],
+    ['stalled', 'reading', 'queued', 'queued'],
+    ['stalled', null, 'reading', 'queued'],
+    ['stalled', null, null, 'reading'],
   ]);
-  expect(rows()).toEqual([null, null, null]);
+  expect(rows()).toEqual(['stalled', null, null, null]);
 });
 
-const idOf = (body: string) =>
-  db.select().from(bankCaptures).all().find((capture) => capture.body === body)!.id;
+it('reads only the new message when others failed earlier', async () => {
+  model.mockRejectedValue(BUSY);
+  await run();
+  const seen: unknown[] = [];
+  model.mockReset().mockImplementation(async () => {
+    seen.push(rows());
+    return GOOD;
+  });
+
+  arrive('four');
+  await run();
+  await run();
+
+  expect(seen).toEqual([['stalled', 'stalled', 'stalled', 'reading']]);
+});
+
+/** Both asked for during one run: neither may swallow the other. */
+it('keeps a tapped row in line when a new message arrives too', async () => {
+  const seen: unknown[] = [];
+  model.mockRejectedValueOnce(BUSY).mockRejectedValueOnce(BUSY).mockImplementation(async () => {
+    if (seen.length === 0) {
+      void retryBankMessage(INPUT, idOf('one'));
+      arrive('four');
+      void runBankCatchUp(INPUT);
+    }
+    seen.push(rows());
+    return GOOD;
+  });
+
+  await run();
+
+  expect(seen).toEqual([
+    ['queued', 'reading', 'queued', 'queued'],
+    ['queued', null, 'reading', 'queued'],
+    ['queued', null, null, 'reading'],
+    ['reading', null, null, null],
+  ]);
+  expect(rows()).toEqual([null, null, null, null]);
+});
 
 it('retries only the row that was tapped', async () => {
   model.mockRejectedValue(BUSY);

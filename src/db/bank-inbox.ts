@@ -38,10 +38,12 @@ import { getGeminiKey } from '../lib/secrets';
 import { db } from './client';
 import {
   bankHistoryCorpus,
+  markDeferred,
   markParsed,
   markUnreadable,
   pendingCaptures,
   recordCaptures,
+  untriedCaptures,
 } from './repo/bank-captures';
 
 /** Whether the listener has been granted access on the system settings screen. */
@@ -90,7 +92,7 @@ export type ReadOutcome = {
   read: number;
   /** Marked unreadable — something a retry cannot fix. */
   failed: number;
-  /** Left pending because the failure was transient. Retried next time. */
+  /** Left pending because the failure was transient. Read again when tapped. */
   deferred: number;
 };
 
@@ -100,8 +102,8 @@ export type ReadOutcome = {
  * `gemini-flash-latest` answers 503 "high demand" often enough that one
  * immediate retry turns most of those into a reading the user never knew was
  * at risk. Short, because somebody may be watching the screen; once, because a
- * model that is busy twice in two seconds is busy, and the next app open is a
- * better time to ask again than a tight loop is.
+ * model that is busy twice in two seconds is busy, and the row then offers to
+ * read it again whenever the person likes.
  */
 const RETRY_PAUSE_MS = 1_500;
 
@@ -155,7 +157,7 @@ export async function readPending(
      * tried yet.
      */
     onQueue?: (captureIds: string[]) => void;
-    /** Read just these, if they are still pending. Left out: everything waiting. */
+    /** Read just these, if they are still pending. Left out: everything not tried yet. */
     only?: string[];
   } = {}
 ): Promise<ReadOutcome> {
@@ -163,7 +165,7 @@ export async function readPending(
   // Filtered after a wide read: the usual cap would hide a tapped row deep in a backlog.
   const waiting = only
     ? pendingCaptures(db, 500).filter((capture) => only.includes(capture.id))
-    : pendingCaptures(db);
+    : untriedCaptures(db);
   if (waiting.length === 0) return { read: 0, failed: 0, deferred: 0 };
   // Before the key is fetched and the history indexed, so the rows never flash
   // a read button in between. The caller clears it if there turns out to be no key.
@@ -287,10 +289,12 @@ export async function readPending(
      *
      * Marking it unreadable on a 503 parks it in the queue with an error beside
      * it and nothing to retry it — so a message that would have read perfectly
-     * a minute later needs entering by hand forever. Left pending, it is simply
-     * read at the next launch, foreground or capture.
+     * a minute later needs entering by hand forever. Left pending, its row
+     * offers to read it again. Not by itself: every new message would then
+     * re-send every old failure.
      */
     if (outcome.transient) {
+      markDeferred(db, capture.id, outcome.message);
       deferred += 1;
       continue;
     }
@@ -346,7 +350,7 @@ async function readOne(
       // a reply that was not a reading.
       if (!transient) return { kind: 'failed', transient: false, message };
 
-      // Second time unlucky: leave it for the next catch-up rather than sitting
+      // Second time unlucky: leave it for the person to ask rather than sitting
       // here retrying while somebody waits.
       if (attempt === 1) return { kind: 'failed', transient: true, message };
 

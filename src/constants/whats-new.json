@@ -2,7 +2,8 @@
   {
     "version": "1.41.1",
     "notes": [
-      "Bank messages waiting their turn to be read now show an hourglass. One that did not go through shows the same sparkle as a receipt: tap it to read just that message."
+      "Bank messages waiting their turn to be read now show an hourglass. One that did not go through shows the same sparkle as a receipt: tap it to read just that message.",
+      "A new bank message no longer sends the earlier ones that failed to be read again."
     ]
   },
   {
