@@ -9,7 +9,14 @@ export default function BankSettings() {
       title="Bank messages"
       {...SECTIONS.bank}
       testID="settings-bank">
-      <AiNotice />
+      <AiNotice
+        message={{
+          'no-key':
+            'Works without AI: messages wait in Records for you to fill in. Add a Gemini key to have them read for you.',
+          'ai-off':
+            'Works without AI: messages wait in Records for you to fill in. Turn on Use AI to have them read for you.',
+        }}
+      />
       <BankMessagesCard />
     </SettingsPage>
   );

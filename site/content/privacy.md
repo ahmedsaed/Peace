@@ -60,8 +60,9 @@ can become records.
 
 - Messages from **senders you did not list are discarded on your phone** the next time Peace
   opens; they are never sent anywhere. With an empty sender list, nothing is read at all.
-- A message from a listed sender is stored on your phone and, if you have a Gemini key, sent to
-  Gemini to be read as described above.
+- A message from a listed sender is stored on your phone. If you have added a Gemini key and *Use
+  AI* is on, it is also sent to Gemini to be read as described above, including messages that were
+  already waiting when you added the key. Otherwise it is sent nowhere and waits for you to fill in.
 - Notifications from other apps are ignored.
 
 You can withdraw notification access at any time in Android's settings.

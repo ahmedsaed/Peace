@@ -308,7 +308,12 @@ export function Row({
  * claiming something untrue. Nothing at all when the feature CAN run — a
  * notice that is always there stops being read.
  */
-export function AiNotice() {
+export function AiNotice({
+  message,
+}: {
+  /** For a page that still does something without AI, which the usual words deny. */
+  message?: Record<'no-key' | 'ai-off', string>;
+} = {}) {
   const palette = useTheme();
   const router = useRouter();
   const { blocked } = useAi();
@@ -317,9 +322,11 @@ export function AiNotice() {
     <View className="flex-row items-center gap-3 rounded-xl border border-line px-4 py-3" testID="key-notice">
       <Icon name={blocked === 'no-key' ? 'key' : 'sparkle'} size={18} color={palette.muted} />
       <Text className="flex-1 text-sm leading-5 text-muted">
-        {blocked === 'no-key'
-          ? 'Runs on your Gemini key, which is not set yet.'
-          : 'Use AI is switched off, so nothing here can run.'}
+        {message
+          ? message[blocked]
+          : blocked === 'no-key'
+            ? 'Runs on your Gemini key, which is not set yet.'
+            : 'Use AI is switched off, so nothing here can run.'}
       </Text>
       <Pressable
         onPress={() => router.navigate('/settings')}

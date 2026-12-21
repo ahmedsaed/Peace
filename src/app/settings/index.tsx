@@ -76,7 +76,7 @@ export default function SettingsIndex() {
   const ai = aiState.ready;
   const keyless = hasKey === false;
   const blockedLabel = keyless ? 'Needs a key' : 'AI is off';
-  const bankState = describeBank(access, s.bankSenders);
+  const bankState = describeBank(access, s.bankSenders, aiState.bank);
 
   const toggleAi = (next: boolean) => {
     update('aiEnabled', next);
@@ -152,7 +152,7 @@ export default function SettingsIndex() {
                 ? 'Add your Gemini key below, then switch this on.'
                 : s.aiEnabled
                   ? 'Reading receipts, voice, reading bank messages and Penny can run.'
-                  : 'Paused. Your key and choices are kept; bank messages wait unread.'
+                  : 'Paused. Your key and choices are kept; bank messages wait for you to fill in.'
             }
             // Muted without a key: there is nothing for it to turn on.
             value={s.aiEnabled && !keyless}
@@ -182,10 +182,10 @@ export default function SettingsIndex() {
           <SectionLink
             {...SECTIONS.bank}
             title="Bank messages"
-            summary={!ai ? blockedLabel : bankState}
+            // Never dimmed: collecting messages works without AI.
+            summary={bankState}
             onPress={go('/settings/ai/bank')}
             testID="settings-ai-bank"
-            dim={!ai}
           />
           <SectionLink
             emblem="sparkle"

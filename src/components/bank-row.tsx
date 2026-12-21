@@ -2,9 +2,9 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from 'rea
 
 import { Icon } from '@/components/icon';
 import type { BankCapture } from '@/db/schema';
+import { useAi } from '@/state/ai';
 import { useBankInbox, usePendingState, type PendingState } from '@/state/bank';
 import { useMoney } from '@/state/money';
-import { useSetting } from '@/state/settings';
 import { SheetPanel } from '@/components/sheet-panel';
 import { useTheme } from '@/state/theme';
 
@@ -45,7 +45,8 @@ export function BankRow({
    * spinner when animations are off.
    */
   const pending = usePendingState(capture);
-  const aiEnabled = useSetting('aiEnabled');
+  // A key AND Use AI: a sparkle without a key is a button that does nothing.
+  const { bank: reads } = useAi();
   const sign = capture.direction === 'in' ? '' : '-';
 
   /**
@@ -96,11 +97,11 @@ export function BankRow({
            appears the instant the message lands and the reading takes a network
            round trip — without this it looks like a message with no amount. */
         <ActivityIndicator size="small" color={palette.accent} testID="bank-reading" />
-      ) : pending === 'queued' ? (
+      ) : pending === 'queued' && reads ? (
         <View testID="bank-queued" accessible accessibilityLabel="Waiting to be read">
           <Icon name="hourglass" size={18} color={palette.muted} />
         </View>
-      ) : pending === 'stalled' && aiEnabled ? (
+      ) : pending !== null && reads ? (
         <Pressable
           onPress={() => useBankInbox.getState().retry(capture.id)}
           hitSlop={12}
@@ -109,6 +110,12 @@ export function BankRow({
           accessibilityLabel="Read this message">
           <Icon name="sparkle" size={18} color={palette.accent} />
         </Pressable>
+      ) : pending !== null ? (
+        /* Nothing will read it, so it is the person's to finish. Words, not a
+           button: the whole row already opens it. */
+        <Text className="text-[13px] text-accent" testID="bank-fill-in">
+          Fill in
+        </Text>
       ) : capture.amountMinor === null ? (
         // No amount means the model found nothing usable. A dash rather than a
         // zero: zero is a number, and this is the absence of one.
@@ -126,7 +133,6 @@ export function BankRow({
 const PENDING_WORDS: Record<PendingState, string> = {
   reading: 'being read…',
   queued: 'waiting to be read',
-  // Also true of a message nothing has tried, for want of a key or with AI off.
   stalled: 'not read yet',
 };
 
@@ -164,6 +170,7 @@ export function BankActions({
 }) {
   const money = useMoney();
   const pending = usePendingState(capture);
+  const { bank: reads } = useAi();
 
   return (
     <Modal visible={capture !== null} transparent animationType="slide" onRequestClose={onClose}>
@@ -180,7 +187,9 @@ export function BankActions({
               <Text className="mb-2 text-xs text-muted">
                 {capture.sender} ·{' '}
                 {pending !== null
-                  ? PENDING_WORDS[pending]
+                  ? reads || pending === 'reading'
+                    ? PENDING_WORDS[pending]
+                    : 'for you to fill in'
                   : capture.amountMinor === null
                     ? 'no amount found'
                     : money(capture.amountMinor, capture.currency || currency)}
@@ -214,7 +223,11 @@ export function BankActions({
               <Action
                 icon="records"
                 label="Enter it by hand"
-                hint="Opens a record with whatever could be read"
+                hint={
+                  pending !== null
+                    ? 'Opens a record dated when the message arrived'
+                    : 'Opens a record with whatever could be read'
+                }
                 onPress={() => onAdd(capture)}
                 testID="bank-add"
               />
