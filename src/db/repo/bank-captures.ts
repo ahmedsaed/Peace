@@ -6,7 +6,7 @@
  * orchestration in `db/bank-inbox.ts` — this file only stores and retrieves.
  */
 
-import { and, desc, eq, gte, inArray, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { type BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 
 import type { PastRecord } from '../../lib/bank-history';
@@ -144,9 +144,27 @@ export function markDeferred(db: Db, id: string, error: string): void {
   db.update(bankCaptures).set({ error }).where(eq(bankCaptures.id, id)).run();
 }
 
-/** The user said no. Kept rather than deleted, so it is not offered again. */
+/**
+ * What is wiped the moment a message is dealt with: everything it SAID.
+ *
+ * Setup promises the message is deleted once it is approved or dismissed. The
+ * row itself stays a month (`forgetHandled`), because its key is what stops a
+ * messaging app that re-posts the conversation from offering it again — and a
+ * key is all that needs.
+ */
+const FORGOTTEN = {
+  sender: '',
+  body: '',
+  error: null,
+  amountMinor: null,
+  currency: null,
+  direction: null,
+  merchant: null,
+} as const;
+
+/** The user said no. The row is kept, emptied, so it is not offered again. */
 export function dismissCapture(db: Db, id: string): void {
-  db.update(bankCaptures).set({ status: 'dismissed' }).where(eq(bankCaptures.id, id)).run();
+  db.update(bankCaptures).set({ ...FORGOTTEN, status: 'dismissed' }).where(eq(bankCaptures.id, id)).run();
 }
 
 /**
@@ -158,7 +176,7 @@ export function dismissCapture(db: Db, id: string): void {
  */
 export function markSaved(db: Db, id: string, transactionId: string): void {
   db.update(bankCaptures)
-    .set({ status: 'saved', transactionId })
+    .set({ ...FORGOTTEN, status: 'saved', transactionId })
     .where(eq(bankCaptures.id, id))
     .run();
 }
@@ -197,14 +215,19 @@ export function getCapture(db: Db, id: string): schema.BankCapture | undefined {
 }
 
 /**
- * Forget messages that have been dealt with and are old enough not to matter.
+ * Drop the emptied rows of messages dealt with long enough ago that no
+ * messaging app will post them again. Nothing still awaiting a decision is ever
+ * touched, however old.
  *
- * The bodies are bank alerts — the most sensitive text this app ever holds —
- * and keeping them forever to no purpose is the kind of thing a local-first app
- * should not do. Anything saved or dismissed more than `days` ago goes; nothing
- * still awaiting a decision is ever touched, however old.
+ * Also empties any handled row that still has its text: versions before 1.42.1
+ * kept it for the month, and a backup made by one brings it back.
  */
 export function forgetHandled(db: Db, now: Date, days = 30): number {
+  db.update(bankCaptures)
+    .set(FORGOTTEN)
+    .where(and(inArray(bankCaptures.status, ['saved', 'dismissed']), ne(bankCaptures.body, '')))
+    .run();
+
   const cutoff = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
   const doomed = db
     .select({ id: bankCaptures.id })

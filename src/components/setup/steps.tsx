@@ -683,7 +683,7 @@ const DISCLOSURE = [
   },
   {
     title: 'How long',
-    body: 'A message stays on this phone until you approve or dismiss the record it suggests, then it is deleted. Turn this off at any time in Settings.',
+    body: 'A message stays on this phone until you approve or dismiss the record it suggests, then it is deleted. A record you save keeps whatever you leave in its note. Turn this off at any time in Settings.',
   },
 ];
 

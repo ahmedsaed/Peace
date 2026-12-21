@@ -1,6 +1,8 @@
 /**
  * @jest-environment node
  */
+import { eq } from 'drizzle-orm';
+
 import { createTestDb } from '../../test/db';
 import { augustNoon as at } from '../../test/dates';
 import { createAccount } from './accounts';
@@ -20,6 +22,7 @@ import {
   reviewableCaptures,
   similarSource,
 } from './bank-captures';
+import { bankCaptures } from '../schema';
 
 const incoming = (key: string, day = 1, over: Record<string, unknown> = {}) => ({
   captureKey: key,
@@ -224,6 +227,50 @@ describe('forgetting what has been dealt with', () => {
 
     expect(forgetHandled(db, new Date(2026, 7, 25), 30)).toBe(0);
     expect(getCapture(db, row.id)).toBeDefined();
+  });
+});
+
+/** Setup promises the message is deleted when it is dealt with. */
+describe('the words of a message that has been dealt with', () => {
+  const words = (db: ReturnType<typeof createTestDb>['db'], id: string) => {
+    const row = getCapture(db, id)!;
+    return [row.sender, row.body, row.merchant, row.amountMinor, row.error];
+  };
+  const GONE = ['', '', null, null, null];
+
+  it('go when it is dismissed, and it is still not offered again', () => {
+    const { db } = createTestDb();
+    recordCaptures(db, [incoming('a', 1)]);
+    const [row] = pendingCaptures(db);
+    markParsed(db, row.id, PARSED);
+    dismissCapture(db, row.id);
+
+    expect(words(db, row.id)).toEqual(GONE);
+    expect(recordCaptures(db, [incoming('a', 1)])).toBe(0);
+  });
+
+  it('go when it is saved', () => {
+    const { db } = createTestDb();
+    createAccount(db, { id: 'bank', name: 'Bank', currency: 'EGP' });
+    const record = createRecord(db, { type: 'expense', accountId: 'bank', amountMinor: 100 });
+    recordCaptures(db, [incoming('a', 1)]);
+    const [row] = pendingCaptures(db);
+    markParsed(db, row.id, PARSED);
+    markSaved(db, row.id, record.id);
+
+    expect(words(db, row.id)).toEqual(GONE);
+  });
+
+  it('go at launch when an older version left them behind', () => {
+    const { db } = createTestDb();
+    recordCaptures(db, [incoming('old', 20), incoming('waiting', 20)]);
+    const [old, waiting] = pendingCaptures(db);
+    db.update(bankCaptures).set({ status: 'dismissed' }).where(eq(bankCaptures.id, old.id)).run();
+
+    forgetHandled(db, new Date(2026, 7, 25), 30);
+
+    expect(words(db, old.id)).toEqual(GONE);
+    expect(getCapture(db, waiting.id)!.body).not.toBe('');
   });
 });
 
