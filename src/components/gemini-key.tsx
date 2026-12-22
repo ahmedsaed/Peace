@@ -118,14 +118,14 @@ export function GeminiKeyRows() {
         disabled={!loaded || editing}
         testID="gemini-key-edit"
         accessibilityRole="button"
-        accessibilityLabel={saved ? 'Change the Gemini key' : 'Add a Gemini key'}
+        accessibilityLabel={saved ? 'Change the AI key' : 'Add an AI key'}
         className={`flex-row items-center gap-3 px-4 py-3.5 active:bg-raised ${
           editing ? '' : 'border-b border-line'
         }`}>
         <View className="flex-1">
-          <Text className="text-[15px] text-ink">Gemini key</Text>
+          <Text className="text-[15px] text-ink">AI key</Text>
           <Text className="text-xs leading-4 text-muted">
-            Your own, from Google AI Studio. Kept on this phone, never in a backup.
+            Your own. Kept on this phone, never in a backup.
           </Text>
         </View>
         <Text
@@ -165,8 +165,8 @@ export function GeminiKeyRows() {
             </Text>
           ) : (
             <Text className="mb-3 text-xs leading-5 text-muted">
-              Checked with Google before it is saved. Make one at aistudio.google.com — reading a
-              receipt is one request, and the free tier covers ordinary use.
+              Make one at aistudio.google.com; the free tier covers ordinary use. Google checks it
+              before it is saved, and the AI features you turn on send to Google.
             </Text>
           )}
           <View className="flex-row gap-2">
@@ -207,7 +207,7 @@ export function GeminiKeyRows() {
             label="Model"
             value={settings.geminiModel}
             onChange={(id) => update('geminiModel', id)}
-            sheetTitle="Gemini model"
+            sheetTitle="AI model"
             testIDPrefix="gemini-model"
           />
         </View>

@@ -12,7 +12,7 @@ export default function BankSettings() {
       <AiNotice
         message={{
           'no-key':
-            'Works without AI: messages wait in Records for you to fill in. Add a Gemini key to have them read for you.',
+            'Works without AI: messages wait in Records for you to fill in. Add an AI key to have them read for you.',
           'ai-off':
             'Works without AI: messages wait in Records for you to fill in. Turn on Use AI to have them read for you.',
         }}

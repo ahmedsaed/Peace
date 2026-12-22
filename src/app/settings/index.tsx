@@ -143,13 +143,13 @@ export default function SettingsIndex() {
 
         <Section
           title="Artificial intelligence"
-          caption="Sent to Google Gemini with your own key — only for what you turn on. Switched off, nothing is sent."
+          caption="Runs on your own key, and sends only what the features you turn on need. Switched off, nothing is sent."
           testID="gemini-card">
           <Toggle
             label="Use AI"
             hint={
               keyless
-                ? 'Add your Gemini key below, then switch this on.'
+                ? 'Add your AI key below, then switch this on.'
                 : s.aiEnabled
                   ? 'Reading receipts, voice, reading bank messages and Penny can run.'
                   : 'Paused. Your key and choices are kept; bank messages wait for you to fill in.'

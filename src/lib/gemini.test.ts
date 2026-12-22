@@ -236,7 +236,7 @@ describe('listing the models a key can call', () => {
 
   it('refuses to call at all with no key', async () => {
     const fetchImpl = ok({ models: [] });
-    await expect(listModels('  ', { fetchImpl })).rejects.toThrow(/No Gemini API key/);
+    await expect(listModels('  ', { fetchImpl })).rejects.toThrow(/No AI key/);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -307,7 +307,7 @@ describe('reading a receipt end to end', () => {
     const fetchImpl = ok(reply(READING));
     await expect(
       readReceipt('   ', 'gemini-flash-latest', IMAGE, 'image/jpeg', { fetchImpl })
-    ).rejects.toThrow(/No Gemini API key/);
+    ).rejects.toThrow(/No AI key/);
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -450,7 +450,7 @@ describe('reading a receipt end to end', () => {
 
     await expect(
       readReceipt('key', 'm', IMAGE, 'image/jpeg', { fetchImpl: hang, timeoutMs: 10 })
-    ).rejects.toThrow(/Could not reach Gemini/);
+    ).rejects.toThrow(/Could not reach the AI/);
   });
 
   /**

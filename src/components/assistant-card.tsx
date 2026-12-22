@@ -62,7 +62,7 @@ export function AssistantCard() {
 
       <Text className="mt-3 text-xs leading-5 text-muted" testID="assistant-privacy">
         To answer, Penny sends your question and what it reads from your ledger — totals, notes,
-        account, category and tag names — to Google&apos;s Gemini using your key. Your data stays stored on
+        account, category and tag names — to Google&apos;s AI using your key. Your data stays stored on
         this phone. Turning this on means you accept that.
       </Text>
 

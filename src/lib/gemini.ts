@@ -143,7 +143,7 @@ export function buildRequest(
  */
 export function extractJson(body: unknown): unknown {
   if (typeof body !== 'object' || body === null) {
-    throw new GeminiError('Gemini returned something unexpected.');
+    throw new GeminiError('The AI returned something unexpected.');
   }
 
   const envelope = body as Record<string, unknown>;
@@ -151,12 +151,12 @@ export function extractJson(body: unknown): unknown {
   // Safety filters answer 200 with no candidates and a reason at the top level.
   const feedback = envelope.promptFeedback as Record<string, unknown> | undefined;
   if (feedback?.blockReason) {
-    throw new GeminiError(`Gemini refused to read that image (${String(feedback.blockReason)}).`);
+    throw new GeminiError(`The AI refused to read that image (${String(feedback.blockReason)}).`);
   }
 
   const candidates = envelope.candidates;
   if (!Array.isArray(candidates) || candidates.length === 0) {
-    throw new GeminiError('Gemini returned no reading for that image.');
+    throw new GeminiError('The AI returned no reading for that image.');
   }
 
   const first = candidates[0] as Record<string, unknown>;
@@ -171,18 +171,18 @@ export function extractJson(body: unknown): unknown {
    */
   const finish = first.finishReason;
   if (typeof finish === 'string' && finish !== 'STOP' && finish !== 'FINISH_REASON_UNSPECIFIED') {
-    throw new GeminiError(`Gemini stopped early (${finish}) and the reading is incomplete.`);
+    throw new GeminiError(`The AI stopped early (${finish}) and the reading is incomplete.`);
   }
 
   const content = first.content as Record<string, unknown> | undefined;
   const parts = content?.parts;
   if (!Array.isArray(parts) || parts.length === 0) {
-    throw new GeminiError('Gemini returned an empty reading.');
+    throw new GeminiError('The AI returned an empty reading.');
   }
 
   const text = (parts[0] as Record<string, unknown>).text;
   if (typeof text !== 'string' || text.trim() === '') {
-    throw new GeminiError('Gemini returned an empty reading.');
+    throw new GeminiError('The AI returned an empty reading.');
   }
 
   try {
@@ -191,7 +191,7 @@ export function extractJson(body: unknown): unknown {
     // Should be impossible with a responseSchema, which is exactly why it is
     // worth saying so rather than reporting a generic failure.
     console.warn('[gemini] structured output was not valid JSON', text.slice(0, 200));
-    throw new GeminiError('Gemini returned a reading that could not be read.');
+    throw new GeminiError('The AI returned a reading that could not be read.');
   }
 }
 
@@ -252,22 +252,22 @@ export function describeFailure(
     case 'API_KEY_INVALID':
     case 'API_KEY_SERVICE_BLOCKED':
     case 'ACCESS_TOKEN_EXPIRED':
-      return 'That Gemini API key was refused. Check it in Settings › Artificial intelligence.';
+      return 'That AI key was refused. Check it in Settings › Artificial intelligence.';
     case 'SERVICE_DISABLED':
       return 'The Gemini API is not enabled for that key. Check it in Settings › Artificial intelligence.';
     case 'RATE_LIMIT_EXCEEDED':
     case 'RESOURCE_EXHAUSTED':
-      return 'Gemini is rate-limiting this key. Try again in a minute.';
+      return 'The AI is rate-limiting this key. Try again in a minute.';
     default:
       break;
   }
 
   if (status === 401 || status === 403) {
-    return 'That Gemini API key was refused. Check it in Settings › Artificial intelligence.';
+    return 'That AI key was refused. Check it in Settings › Artificial intelligence.';
   }
-  if (status === 404) return 'That Gemini model does not exist. Check the name in Settings › Artificial intelligence.';
-  if (status === 429) return 'Gemini is rate-limiting this key. Try again in a minute.';
-  if (status >= 500) return `Gemini is unavailable right now. ${meanwhile}`;
+  if (status === 404) return 'That AI model does not exist. Check the name in Settings › Artificial intelligence.';
+  if (status === 429) return 'The AI is rate-limiting this key. Try again in a minute.';
+  if (status >= 500) return `The AI is unavailable right now. ${meanwhile}`;
 
   /**
    * A 400 with no reason we recognise. Google's own sentence is far more useful
@@ -277,9 +277,9 @@ export function describeFailure(
    */
   const message = (body as { error?: { message?: unknown } } | null)?.error?.message;
   if (typeof message === 'string' && message.trim() !== '') {
-    return `Gemini refused the request: ${message.trim()}`;
+    return `The AI refused the request: ${message.trim()}`;
   }
-  return `Gemini refused the request (${status}).`;
+  return `The AI refused the request (${status}).`;
 }
 
 export type GeminiModel = {
@@ -353,7 +353,7 @@ export async function listModels(
   { timeoutMs = 15_000, fetchImpl = fetch }: { timeoutMs?: number; fetchImpl?: typeof fetch } = {}
 ): Promise<GeminiModel[]> {
   if (apiKey.trim() === '') {
-    throw new GeminiError('No Gemini API key is saved. Add one in Settings › Artificial intelligence.');
+    throw new GeminiError('No AI key is saved. Add one in Settings › Artificial intelligence.');
   }
 
   const controller = new AbortController();
@@ -375,13 +375,13 @@ export async function listModels(
 
     const models = parseModelList(await response.json());
     if (models.length === 0) {
-      throw new GeminiError('That key can reach Gemini but has no usable models.');
+      throw new GeminiError('That key is accepted but has no usable models.');
     }
     return models;
   } catch (error) {
     if (error instanceof GeminiError) throw error;
     console.warn('[gemini] listing models failed', error);
-    throw new GeminiError('Could not reach Gemini to list its models.');
+    throw new GeminiError('Could not reach the AI to list its models.');
   } finally {
     clearTimeout(timer);
   }
@@ -496,7 +496,7 @@ export async function postGenerate(
   }
 ): Promise<unknown> {
   if (apiKey.trim() === '') {
-    throw new GeminiError('No Gemini API key is saved. Add one in Settings › Artificial intelligence.');
+    throw new GeminiError('No AI key is saved. Add one in Settings › Artificial intelligence.');
   }
 
   const controller = new AbortController();
@@ -550,7 +550,7 @@ export async function postGenerate(
      * usually presents.
      */
     console.warn(`[gemini] ${label} failed`, endpoint(model), error);
-    throw new GeminiError(`Could not reach Gemini. ${meanwhile}`, true);
+    throw new GeminiError(`Could not reach the AI. ${meanwhile}`, true);
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', onAbort);
@@ -594,7 +594,7 @@ export async function postStream(
   }
 ): Promise<void> {
   if (apiKey.trim() === '') {
-    throw new GeminiError('No Gemini API key is saved. Add one in Settings › Artificial intelligence.');
+    throw new GeminiError('No AI key is saved. Add one in Settings › Artificial intelligence.');
   }
 
   const controller = new AbortController();
@@ -641,7 +641,7 @@ export async function postStream(
     if (error instanceof GeminiError) throw error;
     if (signal?.aborted) throw new GeminiError('Stopped.', true);
     console.warn(`[gemini] ${label} failed`, endpoint(model, 'streamGenerateContent'), error);
-    throw new GeminiError(`Could not reach Gemini. ${meanwhile}`, true);
+    throw new GeminiError(`Could not reach the AI. ${meanwhile}`, true);
   } finally {
     if (timer) clearTimeout(timer);
     signal?.removeEventListener('abort', onAbort);

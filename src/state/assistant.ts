@@ -103,7 +103,7 @@ export const useAssistantStore = create<AssistantStore>((set, get) => {
             signal,
             onRetry: ({ waitMs }) =>
               // Whatever streamed before the failure is thrown away with it.
-              set({ streaming: null, activity: `Gemini is busy — trying again in ${Math.round(waitMs / 1000)}s` }),
+              set({ streaming: null, activity: `The AI is busy — trying again in ${Math.round(waitMs / 1000)}s` }),
           }
         ),
       loadAttachment: (fileName) => attachmentAsBase64(fileName),
@@ -136,7 +136,7 @@ export const useAssistantStore = create<AssistantStore>((set, get) => {
     set({ busy: true, activity: 'Penny is thinking' });
     const d = deps(apiKey ?? '', local.signal);
     try {
-      if (apiKey === null) throw new GeminiError('No Gemini API key is saved. Add one in Settings.');
+      if (apiKey === null) throw new GeminiError('No AI key is saved. Add one in Settings.');
       await run(d, local.signal);
     } catch (error) {
       if (error instanceof GeminiError) {

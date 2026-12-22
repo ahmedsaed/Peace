@@ -315,6 +315,6 @@ export function reportHtml(report: ReportSpec, format: Format): string {
       : ''
   }</div>
   ${sections}
-  <footer>Made with Peace on ${stamp}. Every figure is computed from your ledger; the words were written by Gemini.</footer>
+  <footer>Made with Peace on ${stamp}. Every figure is computed from your ledger; the words were written by AI.</footer>
 </body></html>`;
 }

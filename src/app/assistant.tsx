@@ -115,7 +115,7 @@ export default function AssistantScreen() {
     try {
       const key = await getGeminiKey();
       if (key === null) {
-        setVoiceError('Add a Gemini API key in Settings to ask by voice.');
+        setVoiceError('Add an AI key in Settings to ask by voice.');
         return;
       }
       const text = await transcribe(key, geminiModel, clip);
@@ -458,12 +458,12 @@ const GATES = {
   },
   off: {
     title: 'Penny is switched off',
-    body: 'Turn it on in Settings › Penny. To answer, it sends what it reads from your ledger to Google’s Gemini.',
+    body: 'Turn it on in Settings › Penny. To answer, it sends what it reads from your ledger to Google’s AI.',
     href: '/settings/ai/penny',
   },
   'no-key': {
-    title: 'Add a Gemini key first',
-    body: 'Penny runs on your own Gemini API key, kept on this device. Add it in Settings, under Artificial intelligence.',
+    title: 'Add an AI key first',
+    body: 'Penny runs on your own AI key, kept on this device. Add it in Settings, under Artificial intelligence.',
     href: '/settings',
   },
 } as const;

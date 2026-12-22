@@ -528,8 +528,8 @@ export default function RecordScreen() {
         // rate used on a Monday is a real difference in what something cost.
         setRateSource(
           age <= 0
-            ? `Frankfurter · ${formatRateDate(fetched.date)}`
-            : `Frankfurter · ${formatRateDate(fetched.date)} (${age}d old)`
+            ? `Central bank rate · ${formatRateDate(fetched.date)}`
+            : `Central bank rate · ${formatRateDate(fetched.date)} (${age}d old)`
         );
       } catch (error) {
         setRateSource(null);
@@ -878,7 +878,7 @@ export default function RecordScreen() {
       if (key === null) {
         // Not an error — the feature is optional and simply not set up. The
         // sentence names the screen that fixes it.
-        setError('Add a Gemini API key in Settings to read receipts.');
+        setError('Add an AI key in Settings to read receipts.');
         return;
       }
 
@@ -966,7 +966,7 @@ export default function RecordScreen() {
       setError(
         ai.voice
           ? 'Speak a new record from the + button.'
-          : 'Speaking a record needs a Gemini key and Voice on, in Settings › Artificial intelligence.'
+          : 'Speaking a record needs an AI key and Voice on, in Settings › Artificial intelligence.'
       );
       return;
     }
@@ -994,7 +994,7 @@ export default function RecordScreen() {
     try {
       const key = await getGeminiKey();
       if (key === null) {
-        setVoiceProblem({ message: 'Add a Gemini API key in Settings to speak records.' });
+        setVoiceProblem({ message: 'Add an AI key in Settings to speak records.' });
         return;
       }
       const reading = await readVoice(key, geminiModel, clip, {
