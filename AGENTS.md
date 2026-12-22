@@ -34,6 +34,7 @@ Non-login shells may not source `.bashrc`. If `adb`/`emulator`/`maestro` is not 
 | Release APK for the emulator | `npm run apk:emu` (x86_64) |
 | Regenerate migrations | `npm run db:generate` (after editing `src/db/schema.ts`) |
 | Regenerate app icons | `npm i --no-save sharp && node scripts/make-icons.mjs` |
+| Regenerate category icons | `npm i --no-save @mdi/svg@7.4.47 && node scripts/make-category-icons.mjs` |
 | Check the lockfile like CI does | `npm run verify:lock` |
 | Validate the JS bundle without a device | `npx expo export --platform android` |
 | Check every flow's testIDs without a device | `npm test -- flows` |

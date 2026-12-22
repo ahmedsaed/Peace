@@ -70,7 +70,7 @@ export async function withRetries<T>(
 
       const asked = error.retryAfterMs ?? 0;
       if (asked > MAX_WAIT_MS) {
-        throw new GeminiError(`Gemini's limit for this key is used up for now. Try again in ${minutes(asked)}.`);
+        throw new GeminiError(`The AI's limit for this key is used up for now. Try again in ${minutes(asked)}.`);
       }
       const waitMs = Math.max(delays[i], asked);
       onRetry?.({ attempt: i + 1, waitMs, message: error.message });

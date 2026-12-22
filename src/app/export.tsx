@@ -369,10 +369,17 @@ export default function ExportScreen() {
             writes is the file it reads. */}
         <SectionLabel>Bring records in</SectionLabel>
         <View className="mb-6 rounded-xl bg-surface p-4" testID="import-card">
-          <Text className="mb-3 text-sm leading-5 text-muted">
+          <Text className="mb-2 text-sm leading-5 text-muted">
             Add records from a CSV in Peace’s format — your own spreadsheet export, or a file from
             another app laid out the same way. You see everything before anything is added.
           </Text>
+          <Pressable
+            onPress={() => void Linking.openURL('https://peace.merope.dev/import/')}
+            accessibilityRole="link"
+            hitSlop={8}
+            className="mb-4 self-start">
+            <Text className="text-sm text-accent">How to lay out the file</Text>
+          </Pressable>
           <View className="flex-row flex-wrap gap-2">
             <Button
               label="Import a CSV"
@@ -390,12 +397,6 @@ export default function ExportScreen() {
               testID="import-template"
             />
           </View>
-          <Pressable
-            onPress={() => void Linking.openURL('https://peace.merope.dev/import/')}
-            accessibilityRole="link"
-            className="mt-3 self-start">
-            <Text className="text-sm text-accent">How to lay out the file</Text>
-          </Pressable>
           {imported ? (
             <View className="mt-4 border-t border-line pt-3" testID="import-last">
               <Text className="mb-2 text-sm leading-5 text-muted">
@@ -491,16 +492,16 @@ function ExportRow({
 
   return (
     <View className="p-4">
-      <View className="mb-1 flex-row items-center gap-2.5">
+      <View className="mb-2 flex-row items-center gap-2.5">
         <Icon name={icon} size={18} color={palette.accent} />
         <Text className="text-base font-medium text-ink">{title}</Text>
       </View>
       {/* One line, not four. The long explanations were written when this screen
           had two things on it; with five they read as a wall and got skipped —
           which is worse than saying less. */}
-      <Text className="mb-3 pl-[30px] text-sm leading-5 text-muted">{body}</Text>
+      <Text className="mb-4 text-sm leading-5 text-muted">{body}</Text>
 
-      <View className="flex-row gap-2 pl-[30px]">
+      <View className="flex-row gap-2">
         <Button
           label="Save to device"
           working={busy === `${kind}-save`}

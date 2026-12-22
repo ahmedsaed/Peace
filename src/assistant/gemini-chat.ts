@@ -85,18 +85,18 @@ export function buildChatRequest(
  */
 export function extractTurn(body: unknown): Content {
   if (typeof body !== 'object' || body === null) {
-    throw new GeminiError('Gemini returned something unexpected.');
+    throw new GeminiError('The AI returned something unexpected.');
   }
   const envelope = body as Record<string, unknown>;
 
   const feedback = envelope.promptFeedback as Record<string, unknown> | undefined;
   if (feedback?.blockReason) {
-    throw new GeminiError(`Gemini refused to answer that (${String(feedback.blockReason)}).`);
+    throw new GeminiError(`The AI refused to answer that (${String(feedback.blockReason)}).`);
   }
 
   const candidates = envelope.candidates;
   if (!Array.isArray(candidates) || candidates.length === 0) {
-    throw new GeminiError('Gemini returned no answer.');
+    throw new GeminiError('The AI returned no answer.');
   }
   const first = candidates[0] as Record<string, unknown>;
   const finish = first.finishReason;
@@ -104,21 +104,21 @@ export function extractTurn(body: unknown): Content {
   // A garbled tool call is the model fumbling, not the request being wrong —
   // asking again usually works, so it is transient.
   if (finish === 'MALFORMED_FUNCTION_CALL' || finish === 'UNEXPECTED_TOOL_CALL') {
-    throw new GeminiError('Gemini fumbled a step. Try asking again.', true);
+    throw new GeminiError('The AI fumbled a step. Try asking again.', true);
   }
   // A truncated turn could be a function call missing its arguments, which
   // must not be executed.
   if (finish === 'MAX_TOKENS') {
-    throw new GeminiError('Gemini ran out of room before finishing. Try a narrower question.');
+    throw new GeminiError('The AI ran out of room before finishing. Try a narrower question.');
   }
   if (typeof finish === 'string' && finish !== 'STOP' && finish !== 'FINISH_REASON_UNSPECIFIED') {
-    throw new GeminiError(`Gemini stopped without answering (${finish}).`);
+    throw new GeminiError(`The AI stopped without answering (${finish}).`);
   }
 
   const content = first.content as Record<string, unknown> | undefined;
   const parts = content?.parts;
   if (!Array.isArray(parts) || parts.length === 0) {
-    throw new GeminiError('Gemini returned an empty answer. Try asking again.', true);
+    throw new GeminiError('The AI returned an empty answer. Try asking again.', true);
   }
 
   return { role: 'model', parts: parts as Part[] };
@@ -202,7 +202,7 @@ export function readStreamEvent(event: unknown): { parts: Part[]; finish: string
   const envelope = event as Record<string, unknown>;
   const feedback = envelope.promptFeedback as Record<string, unknown> | undefined;
   if (feedback?.blockReason) {
-    throw new GeminiError(`Gemini refused to answer that (${String(feedback.blockReason)}).`);
+    throw new GeminiError(`The AI refused to answer that (${String(feedback.blockReason)}).`);
   }
   const first = (Array.isArray(envelope.candidates) ? envelope.candidates[0] : undefined) as
     | Record<string, unknown>

@@ -64,7 +64,7 @@ appId: dev.merope.peace.oss
 # while it cannot be flipped — and names where the data would go.
 - assertVisible:
     id: "assistant-privacy"
-- assertVisible: ".*Google.*Gemini.*"
+- assertVisible: ".*to Google.*"
 - assertNotVisible:
     id: "assistant-open"
 - takeScreenshot: 02-penny-no-key
@@ -170,7 +170,7 @@ appId: dev.merope.peace.oss
 - extendedWaitUntil:
     visible:
       id: "record-error"
-      text: ".*needs a Gemini key.*"
+      text: ".*needs an AI key.*"
     timeout: 10000
 - assertNotVisible:
     id: "voice-panel"

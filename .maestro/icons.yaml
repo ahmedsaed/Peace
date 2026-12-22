@@ -1,0 +1,82 @@
+appId: dev.merope.peace.oss
+---
+# Choosing an icon: suggested from the name, found by a search, and still there
+# when the category is opened again.
+- launchApp:
+    clearState: true
+    # Skip the welcome screens and keep the fixture currency (lib/first-run.ts).
+    arguments:
+      peace.onboarding: done
+      peace.currency: EGP
+- extendedWaitUntil:
+    visible:
+      id: "home-screen"
+    timeout: 90000
+
+- tapOn:
+    id: "tab-categories"
+- tapOn:
+    id: "fab-category"
+- assertVisible: "New category"
+- tapOn:
+    id: "category-name"
+- inputText: "Dentist"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "icon-all"
+    direction: DOWN
+# The name alone is enough to offer a tooth, and the leaf is always there.
+- assertVisible:
+    id: "icon-m-tooth"
+- assertVisible:
+    id: "icon-pothos"
+- takeScreenshot: 01-icon-suggestions
+
+- tapOn:
+    id: "icon-all"
+- assertVisible:
+    id: "icon-sheet"
+- takeScreenshot: 02-icon-sheet
+# A group narrows it.
+- tapOn:
+    id: "icon-group-plants-garden"
+- assertVisible:
+    id: "pick-pothos"
+- assertNotVisible:
+    id: "pick-cart"
+- takeScreenshot: 03-icon-garden
+- tapOn:
+    id: "icon-group-all"
+# TYPED with the keyboard up: a modal does not resize for it, so the results
+# would sit underneath if the sheet did not lift.
+- tapOn:
+    id: "icon-search"
+- inputText: "guitar"
+- assertVisible:
+    id: "pick-m-guitar-acoustic"
+- takeScreenshot: 04-icon-search
+- tapOn:
+    id: "pick-m-guitar-acoustic"
+- assertNotVisible:
+    id: "icon-sheet"
+- assertVisible:
+    id: "icon-m-guitar-acoustic"
+    selected: true
+- tapOn:
+    id: "form-save"
+
+# Read back from the ledger, not from the form that wrote it.
+- scrollUntilVisible:
+    element: "Dentist"
+    direction: DOWN
+- takeScreenshot: 05-icon-in-list
+- tapOn: "Dentist"
+- assertVisible: "Edit category"
+- scrollUntilVisible:
+    element:
+      id: "icon-all"
+    direction: DOWN
+- assertVisible:
+    id: "icon-m-guitar-acoustic"
+    selected: true

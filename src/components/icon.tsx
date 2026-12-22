@@ -1,6 +1,8 @@
 import type { ColorValue } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { ICON_SET } from '@/lib/icon-search';
+
 /**
  * Slug -> glyph resolution.
  *
@@ -12,7 +14,11 @@ import Svg, { Path } from 'react-native-svg';
  * Paths are 24x24, single-path, designed to stay legible at 14px inside a
  * 26px circle.
  *
- * THE SPLIT INTO THREE MAPS IS THE POINT. Which glyphs the category picker may
+ * MOST CATEGORY GLYPHS ARE NOT HERE. They are Material Design Icons, chosen and
+ * grouped in `scripts/make-category-icons.mjs`; `CATEGORY_PATHS` holds the ones
+ * drawn for Peace, which the seed uses.
+ *
+ * THE SPLIT INTO MAPS IS THE POINT. Which glyphs the category picker may
  * offer used to be a second, parallel list of names, and keeping two things in
  * step by hand is a rule that gets forgotten — `filter` was added to the paths
  * and left out of the list on its first commit, which would have offered a
@@ -259,12 +265,17 @@ const ALIAS_PATHS = {
   fork: 'M8 2v8H6V2H4v8a4 4 0 0 0 3 3.9V22h2v-8.1A4 4 0 0 0 12 10V2h-2v8H8V2zm9 0c-1.7 0-3 2.7-3 6 0 2.6.8 4.8 2 5.6V22h2V2z',
 } as const;
 
+/** The chosen Material Design Icons, and the pothos. */
+const SET_PATHS: Record<string, string> = Object.fromEntries(
+  ICON_SET.flatMap((group) => group.icons).flatMap((icon) => (icon.d ? [[icon.slug, icon.d]] : []))
+);
+
 /**
  * Every slug that resolves to a glyph. Rendering looks here; the picker does
  * not. A slug defined in two groups would have one definition silently win, so
- * `icon.test.ts` asserts the three groups are disjoint.
+ * `icon.test.ts` asserts the groups are disjoint.
  */
-const PATHS: Record<string, string> = { ...CHROME_PATHS, ...CATEGORY_PATHS, ...ALIAS_PATHS };
+const PATHS: Record<string, string> = { ...CHROME_PATHS, ...CATEGORY_PATHS, ...ALIAS_PATHS, ...SET_PATHS };
 
 export type IconName = keyof typeof PATHS;
 
@@ -273,10 +284,11 @@ export const ICON_GROUPS = {
   chrome: CHROME_PATHS,
   category: CATEGORY_PATHS,
   alias: ALIAS_PATHS,
+  set: SET_PATHS,
 } as const;
 
 /** Every slug the icon picker may offer — by construction, not by filtering. */
-export const ICON_NAMES = Object.keys(CATEGORY_PATHS);
+export const ICON_NAMES = [...Object.keys(CATEGORY_PATHS), ...Object.keys(SET_PATHS)];
 
 export function hasIcon(name: string): boolean {
   return name in PATHS;

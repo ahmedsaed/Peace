@@ -360,5 +360,5 @@ async function readOne(
   }
 
   // Unreachable: the loop either returns or exhausts both attempts above.
-  return { kind: 'failed', transient: true, message: 'Could not reach Gemini.' };
+  return { kind: 'failed', transient: true, message: 'Could not reach the AI.' };
 }

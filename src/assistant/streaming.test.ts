@@ -131,7 +131,7 @@ describe('chatStepStreaming', () => {
   it('maps an HTTP failure to the same sentence as the unstreamed path', async () => {
     const fetchImpl = streamed([], 503);
     await expect(chatStepStreaming('k', 'm', request, { fetchImpl })).rejects.toThrow(
-      'Gemini is unavailable right now. Try again in a minute.'
+      'The AI is unavailable right now. Try again in a minute.'
     );
   });
 

@@ -53,7 +53,7 @@ describe('the request', () => {
     const fetchImpl = jest.fn(async () => ({ ok: false, status: 503, json: async () => ({}) }));
     await expect(
       chatStep('k', 'm', { system: 's', contents: [], tools: [] }, { fetchImpl: fetchImpl as unknown as typeof fetch })
-    ).rejects.toThrow('Gemini is unavailable right now. Try again in a minute.');
+    ).rejects.toThrow('The AI is unavailable right now. Try again in a minute.');
   });
 
   it('stops waiting when the caller aborts', async () => {

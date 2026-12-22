@@ -1,7 +1,8 @@
 import { defaultAccounts, defaultCategories } from '../db/seed';
+import { ICON_SET } from '@/lib/icon-search';
 import { hasIcon, ICON_GROUPS, ICON_NAMES } from './icon';
 
-const { chrome, category, alias } = ICON_GROUPS;
+const { chrome, category, alias, set } = ICON_GROUPS;
 
 describe('the glyph groups are disjoint', () => {
   /**
@@ -9,7 +10,7 @@ describe('the glyph groups are disjoint', () => {
    * the losing one would be dead code that still reads as if it were in force.
    */
   it('defines every slug exactly once', () => {
-    const all = [...Object.keys(chrome), ...Object.keys(category), ...Object.keys(alias)];
+    const all = [...Object.keys(chrome), ...Object.keys(category), ...Object.keys(alias), ...Object.keys(set)];
     const seen = new Set<string>();
     const duplicated = all.filter((name) => (seen.has(name) ? true : (seen.add(name), false)));
     expect(duplicated).toEqual([]);
@@ -50,11 +51,17 @@ describe('the picker', () => {
   it('draws each shape only once', () => {
     const byPath = new Map<string, string[]>();
     for (const name of ICON_NAMES) {
-      const d = (category as Record<string, string>)[name];
+      const d = ({ ...category, ...set } as Record<string, string>)[name];
       byPath.set(d, [...(byPath.get(d) ?? []), name]);
     }
     const collisions = [...byPath.values()].filter((names) => names.length > 1);
     expect(collisions).toEqual([]);
+  });
+
+  /** The sheet is drawn from the groups, so a glyph left out of them is unreachable. */
+  it('puts every glyph in exactly one group of the sheet', () => {
+    const shown = ICON_SET.flatMap((group) => group.icons.map((icon) => icon.slug));
+    expect([...shown].sort()).toEqual([...ICON_NAMES].sort());
   });
 
   it('is not empty', () => {

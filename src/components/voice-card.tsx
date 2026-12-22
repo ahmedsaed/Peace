@@ -26,7 +26,7 @@ export function VoiceCard() {
         <View className="flex-1">
           <Text className="text-[15px] leading-6 text-ink">
             Tap the mic on a new record, or in Penny, and say it in your language, even mixing
-            two. The recording is sent to Gemini, read once and deleted — it is never kept.
+            two. The recording is sent to the AI, read once and deleted — it is never kept.
           </Text>
         </View>
         <Switch

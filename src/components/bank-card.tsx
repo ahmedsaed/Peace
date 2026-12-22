@@ -248,7 +248,7 @@ export function BankMessagesCard() {
                 <View className="flex-1">
                   <Text className="text-sm text-ink">Learn from past records</Text>
                   <Text className="text-xs leading-4 text-muted">
-                    Shows Gemini your earlier records that look like each new message, and how you
+                    Shows the AI your earlier records that look like each new message, and how you
                     filed them, so someone you pay every month lands in the same category. Their
                     amounts, balances and reference numbers are hidden before anything is sent.
                   </Text>
@@ -268,7 +268,7 @@ export function BankMessagesCard() {
                 <View className="flex-1">
                   <Text className="text-sm text-ink">Read in the background</Text>
                   <Text className="text-xs leading-4 text-muted">
-                    Sends each message to Gemini as it arrives, even while Peace is closed, so it is
+                    Sends each message to the AI as it arrives, even while Peace is closed, so it is
                     ready to approve when you open the app. Android picks the moment, and battery
                     saving can delay it. Off: messages are read when you open Peace.
                   </Text>
@@ -288,9 +288,9 @@ export function BankMessagesCard() {
                 <View className="flex-1">
                   <Text className="text-sm text-ink">Fetch exchange rates</Text>
                   <Text className="text-xs leading-4 text-muted">
-                    When a message is in another currency, fills in today&apos;s central-bank rate from
-                    Frankfurter as you add or open it, instead of waiting for you to ask. Your bank may
-                    have charged a slightly different rate.
+                    When a message is in another currency, fills in today&apos;s central-bank rate as you
+                    add or open it, instead of waiting for you to ask. Your bank may have charged a
+                    slightly different rate.
                   </Text>
                 </View>
                 <Switch

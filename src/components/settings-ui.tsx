@@ -325,7 +325,7 @@ export function AiNotice({
         {message
           ? message[blocked]
           : blocked === 'no-key'
-            ? 'Runs on your Gemini key, which is not set yet.'
+            ? 'Runs on your AI key, which is not set yet.'
             : 'Use AI is switched off, so nothing here can run.'}
       </Text>
       <Pressable
