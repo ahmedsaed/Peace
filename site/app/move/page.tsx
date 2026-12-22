@@ -82,7 +82,7 @@ export default function MoveToPlay() {
         <ul>
           <li>
             <strong>Gemini API key</strong> — for reading receipts and bank messages, and for Penny. Paste it in{' '}
-            <em>Settings › AI</em>. It is kept in Android’s encrypted storage and is never put in a backup.
+            <em>Settings › Artificial intelligence</em>. It is kept in Android’s encrypted storage and is never put in a backup.
           </li>
           <li>
             <strong>Google Drive backups</strong> — connect again in <em>Settings › Backup &amp; export</em>. If your

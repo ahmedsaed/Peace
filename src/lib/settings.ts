@@ -65,7 +65,7 @@ export const SETTING_DEFAULTS = {
    * reads Google's emails; a pinned id changes when this line does.
    *
    * Only reaches installs with NO stored choice. A row is written only when
-   * somebody picks in Settings › AI › Model, so anyone who picked keeps it.
+   * somebody picks in Settings › Artificial intelligence › Model, so anyone who picked keeps it.
    */
   geminiModel: 'gemini-4-hydrogen' as string,
   /**

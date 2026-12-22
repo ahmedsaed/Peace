@@ -143,7 +143,7 @@ export function addFromCapture(
 }
 
 /**
- * "Add it" with Settings › AI › Bank messages › *Fetch exchange rates* on.
+ * "Add it" with Settings › Artificial intelligence › Bank messages › *Fetch exchange rates* on.
  *
  * Fetches the one rate the draft lacks, then writes it exactly as
  * `addFromCapture` would. NEVER LOAD-BEARING: a failed fetch writes nothing and

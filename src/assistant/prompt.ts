@@ -44,7 +44,7 @@ export function systemPrompt(now: Date, homeCurrency: string, shape: LedgerShape
     return `- ${top.kind}: ${top.name} [${top.id}]${top.archived ? ' (archived)' : ''}${kids ? ` > ${kids}` : ''}`;
   });
 
-  // The account holder's own instructions (Settings › AI › Penny). AFTER the
+  // The account holder's own instructions (Settings › Artificial intelligence › Penny). AFTER the
   // shipped rules so a specific wish can qualify a general one, and fenced off
   // from the two sections it may not touch: an instruction like "just give me
   // the numbers" must not talk Penny out of cite tokens, which are what keeps

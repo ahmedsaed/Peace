@@ -38,7 +38,7 @@ If you add your own **Gemini API key** in Settings, Peace can:
   the new message go with it — each note's text and the category, account and kind it is filed
   under — so a payee you pay often is filed the way you usually file them. Every number in those
   notes (amounts, balances, reference numbers) is replaced with `#` on your phone first, unless the
-  same number is in the new message too, which is being sent anyway. Turn it off in Settings › AI › Bank
+  same number is in the new message too, which is being sent anyway. Turn it off in Settings › Artificial intelligence › Bank
   messages and nothing earlier is sent.
 - **Answer questions with Penny**, the assistant, which is a separate switch in Settings: your
   question, the conversation so far, files you attach to it, and the parts of your ledger Penny
