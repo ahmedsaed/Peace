@@ -124,6 +124,11 @@ the **slug** stored on each row (`categories.icon`, `accounts.icon`) — never a
 different icon library later is therefore a change to one file, not a data migration. An unknown
 slug falls back to `dots` so a missing icon looks deliberate rather than broken.
 
+Navigation glyphs and the seeded categories are drawn by hand there. The rest of what a category or
+an account can wear is Material Design Icons (Apache 2.0), picked and grouped by hand in
+[`scripts/make-category-icons.mjs`](../scripts/make-category-icons.mjs) with the words people search
+for. A shipped slug is never renamed or removed: it is stored in people's ledgers.
+
 Two rules for adding a path:
 
 - **Every segment must be a closed, filled shape.** The `<Path>` has no stroke, so an open line

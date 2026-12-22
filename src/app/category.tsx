@@ -7,10 +7,10 @@ import {
   ColorPicker,
   Field,
   FormHeader,
-  IconPicker,
   Segmented,
   TextField,
 } from '@/components/form';
+import { IconPicker } from '@/components/icon-picker';
 import { PickerSheet, type PickerOption } from '@/components/picker-sheet';
 import { db } from '@/db/client';
 import {
@@ -129,7 +129,7 @@ export default function CategoryScreen() {
         </Field>
 
         <Field label="Icon">
-          <IconPicker value={icon} color={color} onChange={setIcon} />
+          <IconPicker kind="category" name={name} value={icon} color={color} onChange={setIcon} />
         </Field>
 
         {error ? (

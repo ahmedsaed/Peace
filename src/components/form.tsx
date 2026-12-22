@@ -1,6 +1,5 @@
 import { Pressable, Text, TextInput, View } from 'react-native';
 
-import { Icon, ICON_NAMES } from '@/components/icon';
 import { useTheme } from '@/state/theme';
 
 /** The default category palette from docs/design-system.md. */
@@ -151,41 +150,6 @@ export function ColorPicker({
           className={`h-9 w-9 rounded-full ${value === swatch ? 'border-2 border-ink' : ''}`}
           style={{ backgroundColor: swatch }}
         />
-      ))}
-    </View>
-  );
-}
-
-export function IconPicker({
-  value,
-  color,
-  onChange,
-}: {
-  value: string;
-  color: string;
-  onChange: (next: string) => void;
-}) {
-  const palette = useTheme();
-  // Wraps rather than scrolls horizontally. A horizontal strip hid two thirds of
-  // the set behind a gesture nobody thinks to make, on a form with empty space
-  // below it — you cannot choose from a list you do not know is there.
-  return (
-    <View className="flex-row flex-wrap gap-3">
-      {ICON_NAMES.map((name) => (
-        <Pressable
-          key={name}
-          onPress={() => onChange(name)}
-          testID={`icon-${name}`}
-          accessibilityRole="radio"
-          // The slug is the only name a glyph has; "fast-food" reads fine.
-          accessibilityLabel={name.replace(/-/g, ' ')}
-          accessibilityState={{ selected: value === name }}
-          className={`h-11 w-11 items-center justify-center rounded-full ${
-            value === name ? 'border-2 border-ink' : ''
-          }`}
-          style={{ backgroundColor: value === name ? color : palette.surface }}>
-          <Icon name={name} size={19} color={value === name ? '#FFFFFF' : palette.muted} />
-        </Pressable>
       ))}
     </View>
   );

@@ -51,6 +51,12 @@ const LINKS: { label: string; value: string; url: string; testID: string }[] = [
     url: 'https://github.com/ahmedsaed/Peace',
     testID: 'about-source',
   },
+  {
+    label: 'Icons',
+    value: 'Material Design Icons · Apache 2.0',
+    url: 'https://pictogrammers.com/library/mdi/',
+    testID: 'about-icons',
+  },
 ];
 
 export default function AboutScreen() {

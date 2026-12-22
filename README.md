@@ -289,4 +289,7 @@ The **name "Peace" and the app icon are not covered by that licence** and remain
 the code freely; ship it under your own name. This is the same arrangement Mozilla uses for
 Firefox, and it exists so nobody can put a lookalike on a store and have it taken for this one.
 
+Most category and account icons are [Material Design Icons](https://pictogrammers.com/library/mdi/)
+by Pictogrammers, under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
+
 Contributions are welcome and land under the same licence.

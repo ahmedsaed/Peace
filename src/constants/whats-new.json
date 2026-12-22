@@ -1,5 +1,11 @@
 [
   {
+    "version": "1.44.0",
+    "notes": [
+      "Hundreds of new icons for your categories and accounts, in groups you can search. Peace also suggests a few that suit the name you type."
+    ]
+  },
+  {
     "version": "1.43.1",
     "notes": [
       "Paying the same amount at the same shop twice now gives you two bank messages to approve, even when the bank words them exactly alike. Messages that arrive together are no longer missed either."
