@@ -159,7 +159,7 @@ export type BankCatchUpInput = {
   guidance?: string;
   /** Settings › Bank messages › Learn from past records. On when not said. */
   learnFromHistory?: boolean;
-  /** Settings › AI › Use AI. Off: messages are still captured, and wait unread. */
+  /** Settings › Artificial intelligence › Use AI. Off: messages are still captured, and wait unread. */
   aiEnabled: boolean;
 };
 

@@ -463,7 +463,7 @@ const GATES = {
   },
   'no-key': {
     title: 'Add a Gemini key first',
-    body: 'Penny runs on your own Gemini API key, kept on this device. Add it in Settings, under AI.',
+    body: 'Penny runs on your own Gemini API key, kept on this device. Add it in Settings, under Artificial intelligence.',
     href: '/settings',
   },
 } as const;

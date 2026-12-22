@@ -9,7 +9,7 @@ import { runBankCatchUp } from '@/state/bank';
  * Reading bank messages while the app is closed.
  *
  * Started by `BankReadWorker.kt` when a message is captured, and only while
- * Settings › AI › Bank messages › *Read in the background* is on. It is the
+ * Settings › Artificial intelligence › Bank messages › *Read in the background* is on. It is the
  * ordinary catch-up: same queue, same one try per message.
  *
  * Settings come from SQLITE, not the store: with no screen the store was never

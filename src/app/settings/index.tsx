@@ -142,7 +142,7 @@ export default function SettingsIndex() {
         </Section>
 
         <Section
-          title="AI"
+          title="Artificial intelligence"
           caption="Sent to Google Gemini with your own key — only for what you turn on. Switched off, nothing is sent."
           testID="gemini-card">
           <Toggle

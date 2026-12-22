@@ -626,7 +626,7 @@ export default function RecordScreen() {
   );
 
   /**
-   * Opened on a bank message with Settings › AI › Bank messages › *Fetch
+   * Opened on a bank message with Settings › Artificial intelligence › Bank messages › *Fetch
    * exchange rates* on: ask for the rate the message needs straight away, as
    * "Add it" does. The exception to "never fetch on mount" above, because here
    * the screen KNOWS a rate is needed — and the person asked for it. Once per
@@ -966,7 +966,7 @@ export default function RecordScreen() {
       setError(
         ai.voice
           ? 'Speak a new record from the + button.'
-          : 'Speaking a record needs a Gemini key and Voice on, in Settings › AI.'
+          : 'Speaking a record needs a Gemini key and Voice on, in Settings › Artificial intelligence.'
       );
       return;
     }
